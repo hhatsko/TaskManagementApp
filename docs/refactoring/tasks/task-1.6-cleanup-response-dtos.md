@@ -69,7 +69,7 @@ public async Task<ProjectResponseDto> CreateProject(...) // ✅
 
 ### Step 1: Run Code Formatter
 
-Clean up unused usings automatically.
+Clean up code style issues (NOT unused usings - see note below).
 
 ---
 
@@ -77,10 +77,23 @@ Clean up unused usings automatically.
 
 ```powershell
 cd C:\ze_courses\TaskManagementApp\backend
-dotnet format
+dotnet format --verbosity diagnostic
 ```
 
-This will remove unused usings across all projects.
+**IMPORTANT NOTE:** `dotnet format` by default only fixes **whitespace and code style** issues. It does **NOT** remove unused usings unless you configure analyzers.
+
+**What it WILL do:**
+
+- Fix indentation
+- Fix spacing
+- Apply code style rules
+- Modernize syntax (e.g., `content.Substring()` → `content[..]`)
+
+**What it WON'T do:**
+
+- Remove unused usings (requires IDE or manual removal)
+
+**Unused Usings:** Currently, all using statements in Mutation.cs are actually **USED** because Login/Register have BCrypt and DbContext logic directly in the presentation layer. Once you implement AuthService (Step 3), those usings will become unused and can be removed manually or via IDE (Ctrl+. → "Remove Unnecessary Usings" in VS Code).
 
 ---
 
