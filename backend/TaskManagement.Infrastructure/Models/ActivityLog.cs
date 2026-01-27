@@ -1,5 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
+﻿using TaskManagement.Domain.Entities;
 
 namespace TaskManagement.Infrastructure.Models;
 

@@ -1,4 +1,6 @@
 using TaskManagement.Infrastructure.Models;
+using TaskManagement.Domain.Entities;
+using TaskManagement.Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;
 using TaskManagement.API.Services;
 using HotChocolate.Authorization;
@@ -6,10 +8,9 @@ using System.Security.Claims;
 using BCrypt.Net;
 using TaskManagement.Application.Interfaces;
 using TaskManagement.Application.DTOs;
-using TaskManagement.Domain.ValueObjects;
+using TaskManagement.Application.DTOs.Responses;
+using TaskManagement.Application.Mappings;
 using FluentValidation;
-using DomainProject = TaskManagement.Domain.Entities.Project;
-using DomainTask = TaskManagement.Domain.Entities.Task;
 
 namespace TaskManagement.API.GraphQL;
 
@@ -18,13 +19,13 @@ public class Mutation
     /// <summary>
     /// Login user and return JWT token
     /// </summary>
-    public async Task<AuthPayload> Login(
+    public async Task<AuthResponseDto> Login(
         string email,
         string password,
         [Service] TaskManagementDbContext context,
         [Service] TokenService tokenService)
     {
-        var user = await context.Users.FirstOrDefaultAsync(u => u.Email == email);
+        var user = await context.Users.FirstOrDefaultAsync(u => u.Email.Value == email.ToLower());
 
         if (user == null)
         {
@@ -40,17 +41,16 @@ public class Mutation
 
         var token = tokenService.GenerateToken(user);
 
-        return new AuthPayload
-        {
-            Token = token,
-            User = user
-        };
+        return new AuthResponseDto(
+            token,
+            new UserResponseDto(user.Id, user.Email.Value, user.FirstName, user.LastName, user.Role, user.CreatedAt)
+        );
     }
 
     /// <summary>
     /// Register new user and return JWT token
     /// </summary>
-    public async Task<AuthPayload> Register(
+    public async Task<AuthResponseDto> Register(
         string email,
         string password,
         string firstName,
@@ -77,40 +77,35 @@ public class Mutation
         lastName = lastName.Trim();
 
         // Check if user already exists
-        var existingUser = await context.Users.FirstOrDefaultAsync(u => u.Email == email);
+        var existingUser = await context.Users.FirstOrDefaultAsync(u => u.Email.Value == email.ToLower());
         if (existingUser != null)
         {
             throw new GraphQLException("User with this email already exists");
         }
 
-        // Create new user
-        var user = new User
-        {
-            Email = email,
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword(password), // Hash password with BCrypt
-            FirstName = firstName,
-            LastName = lastName,
-            Role = "User", // Default role
-            CreatedAt = DateTime.UtcNow
-        };
+        // Use domain factory method to create user
+        var user = User.Create(
+            email,
+            BCrypt.Net.BCrypt.HashPassword(password),
+            firstName,
+            lastName);
 
         context.Users.Add(user);
         await context.SaveChangesAsync();
 
         var token = tokenService.GenerateToken(user);
 
-        return new AuthPayload
-        {
-            Token = token,
-            User = user
-        };
+        return new AuthResponseDto(
+            token,
+            new UserResponseDto(user.Id, user.Email.Value, user.FirstName, user.LastName, user.Role, user.CreatedAt)
+        );
     }
 
     /// <summary>
     /// Create a new project
     /// </summary>
     [Authorize]
-    public async Task<DomainProject> CreateProject(
+    public async Task<ProjectResponseDto> CreateProject(
         string name,
         string? description,
         [Service] IProjectService projectService,
@@ -135,7 +130,7 @@ public class Mutation
     /// Update an existing project
     /// </summary>
     [Authorize]
-    public async Task<DomainProject> UpdateProject(
+    public async Task<ProjectResponseDto> UpdateProject(
         int id,
         string name,
         string? description,
@@ -182,7 +177,7 @@ public class Mutation
     /// Create a new task
     /// </summary>
     [Authorize]
-    public async Task<DomainTask> CreateTask(
+    public async Task<TaskResponseDto> CreateTask(
         int projectId,
         string title,
         [Service] ITaskService taskService,
@@ -222,7 +217,7 @@ public class Mutation
     /// Update an existing task
     /// </summary>
     [Authorize]
-    public async Task<DomainTask> UpdateTask(
+    public async Task<TaskResponseDto> UpdateTask(
         int id,
         string title,
         string? description,
@@ -282,19 +277,14 @@ public class Mutation
     /// Add a comment to a task
     /// </summary>
     [Authorize]
-    public async Task<Comment> AddComment(
+    public async Task<CommentResponseDto> AddComment(
         [Service] TaskManagementDbContext context,
         int taskId,
         int userId,
         string content)
     {
-        var comment = new Comment
-        {
-            TaskId = taskId,
-            UserId = userId,
-            Content = content,
-            CreatedAt = DateTime.UtcNow
-        };
+        // Use domain factory method to create comment
+        var comment = Comment.Create(taskId, userId, content);
 
         context.Comments.Add(comment);
         await context.SaveChangesAsync();
@@ -302,7 +292,7 @@ public class Mutation
         await LogActivity(context, "Comment", comment.Id, "Created", userId,
             $"{{\"Content\":\"{content.Substring(0, Math.Min(50, content.Length))}...\"}}");
 
-        return comment;
+        return new CommentResponseDto(comment.Id, comment.TaskId, comment.UserId, comment.Content, comment.CreatedAt);
     }
 
     /// <summary>
@@ -345,10 +335,4 @@ public class Mutation
         context.ActivityLogs.Add(log);
         await context.SaveChangesAsync();
     }
-}
-
-public class AuthPayload
-{
-    public string Token { get; set; } = string.Empty;
-    public User User { get; set; } = null!;
 }

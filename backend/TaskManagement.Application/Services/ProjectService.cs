@@ -1,6 +1,7 @@
 using TaskManagement.Application.DTOs;
+using TaskManagement.Application.DTOs.Responses;
 using TaskManagement.Application.Interfaces;
-using TaskManagement.Domain.Entities;
+using TaskManagement.Application.Mappings;
 using TaskManagement.Domain.Exceptions;
 using TaskManagement.Domain.Interfaces;
 using Task = System.Threading.Tasks.Task;
@@ -19,12 +20,13 @@ public class ProjectService : IProjectService
         _unitOfWork = unitOfWork;
     }
 
-    public async Task<IEnumerable<Project>> GetUserProjectsAsync(int userId, CancellationToken cancellationToken = default)
+    public async Task<IEnumerable<ProjectResponseDto>> GetUserProjectsAsync(int userId, CancellationToken cancellationToken = default)
     {
-        return await _unitOfWork.Projects.GetByOwnerIdAsync(userId, cancellationToken);
+        var projects = await _unitOfWork.Projects.GetByOwnerIdAsync(userId, cancellationToken);
+        return projects.Select(p => p.ToResponseDto());
     }
 
-    public async Task<Project> GetProjectByIdAsync(int projectId, int userId, string? userRole, CancellationToken cancellationToken = default)
+    public async Task<ProjectResponseDto> GetProjectByIdAsync(int projectId, int userId, string? userRole, CancellationToken cancellationToken = default)
     {
         var project = await _unitOfWork.Projects.GetByIdAsync(projectId, cancellationToken);
 
@@ -34,13 +36,13 @@ public class ProjectService : IProjectService
         // Authorization check
         project.EnsureCanBeModifiedBy(userId, userRole);
 
-        return project;
+        return project.ToResponseDto();
     }
 
-    public async Task<Project> CreateProjectAsync(CreateProjectDto dto, int ownerId, CancellationToken cancellationToken = default)
+    public async Task<ProjectResponseDto> CreateProjectAsync(CreateProjectDto dto, int ownerId, CancellationToken cancellationToken = default)
     {
         // Use domain factory method (validation inside)
-        var project = Project.Create(ownerId, dto.Name, dto.Description);
+        var project = Domain.Entities.Project.Create(ownerId, dto.Name, dto.Description);
 
         // Add to repository
         await _unitOfWork.Projects.AddAsync(project, cancellationToken);
@@ -48,10 +50,10 @@ public class ProjectService : IProjectService
         // Save changes (Unit of Work coordinates)
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return project;
+        return project.ToResponseDto();
     }
 
-    public async Task<Project> UpdateProjectAsync(UpdateProjectDto dto, int userId, string? userRole, CancellationToken cancellationToken = default)
+    public async Task<ProjectResponseDto> UpdateProjectAsync(UpdateProjectDto dto, int userId, string? userRole, CancellationToken cancellationToken = default)
     {
         var project = await _unitOfWork.Projects.GetByIdAsync(dto.Id, cancellationToken);
 
@@ -70,7 +72,7 @@ public class ProjectService : IProjectService
         // Save changes
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return project;
+        return project.ToResponseDto();
     }
 
     public async Task DeleteProjectAsync(int projectId, int userId, string? userRole, CancellationToken cancellationToken = default)

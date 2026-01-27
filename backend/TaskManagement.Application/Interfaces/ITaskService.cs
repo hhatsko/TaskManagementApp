@@ -1,5 +1,5 @@
 using TaskManagement.Application.DTOs;
-using DomainTask = TaskManagement.Domain.Entities.Task;
+using TaskManagement.Application.DTOs.Responses;
 
 namespace TaskManagement.Application.Interfaces;
 
@@ -11,27 +11,27 @@ public interface ITaskService
     /// <summary>
     /// Creates a new task.
     /// </summary>
-    Task<DomainTask> CreateTaskAsync(CreateTaskDto dto, int userId, string? userRole, CancellationToken cancellationToken = default);
+    Task<TaskResponseDto> CreateTaskAsync(CreateTaskDto dto, int userId, string? userRole, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Gets a task by ID with authorization check.
     /// </summary>
-    Task<DomainTask> GetTaskByIdAsync(int taskId, int userId, string? userRole, CancellationToken cancellationToken = default);
+    Task<TaskResponseDto> GetTaskByIdAsync(int taskId, int userId, string? userRole, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Gets all tasks for a project.
     /// </summary>
-    Task<IEnumerable<DomainTask>> GetTasksByProjectIdAsync(int projectId, int userId, string? userRole, CancellationToken cancellationToken = default);
+    Task<IEnumerable<TaskResponseDto>> GetTasksByProjectIdAsync(int projectId, int userId, string? userRole, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Updates an existing task.
     /// </summary>
-    Task<DomainTask> UpdateTaskAsync(UpdateTaskDto dto, int userId, string? userRole, CancellationToken cancellationToken = default);
+    Task<TaskResponseDto> UpdateTaskAsync(UpdateTaskDto dto, int userId, string? userRole, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Updates task status.
     /// </summary>
-    Task<DomainTask> UpdateTaskStatusAsync(UpdateTaskStatusDto dto, int userId, string? userRole, CancellationToken cancellationToken = default);
+    Task<TaskResponseDto> UpdateTaskStatusAsync(UpdateTaskStatusDto dto, int userId, string? userRole, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Deletes a task.

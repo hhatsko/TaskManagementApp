@@ -1,5 +1,5 @@
 using TaskManagement.Application.DTOs;
-using TaskManagement.Domain.Entities;
+using TaskManagement.Application.DTOs.Responses;
 using Task = System.Threading.Tasks.Task;
 
 namespace TaskManagement.Application.Interfaces;
@@ -12,22 +12,22 @@ public interface IProjectService
     /// <summary>
     /// Creates a new project.
     /// </summary>
-    Task<Project> CreateProjectAsync(CreateProjectDto dto, int userId, CancellationToken cancellationToken = default);
+    Task<ProjectResponseDto> CreateProjectAsync(CreateProjectDto dto, int userId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Gets a project by ID with authorization check.
     /// </summary>
-    Task<Project> GetProjectByIdAsync(int projectId, int userId, string? userRole, CancellationToken cancellationToken = default);
+    Task<ProjectResponseDto> GetProjectByIdAsync(int projectId, int userId, string? userRole, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Gets all projects for a user.
     /// </summary>
-    Task<IEnumerable<Project>> GetUserProjectsAsync(int userId, CancellationToken cancellationToken = default);
+    Task<IEnumerable<ProjectResponseDto>> GetUserProjectsAsync(int userId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Updates an existing project.
     /// </summary>
-    Task<Project> UpdateProjectAsync(UpdateProjectDto dto, int userId, string? userRole, CancellationToken cancellationToken = default);
+    Task<ProjectResponseDto> UpdateProjectAsync(UpdateProjectDto dto, int userId, string? userRole, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Deletes a project.

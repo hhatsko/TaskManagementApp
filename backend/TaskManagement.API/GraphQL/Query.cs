@@ -1,8 +1,10 @@
 using HotChocolate.Data;
 using TaskManagement.Infrastructure.Models;
+using TaskManagement.Domain.Entities;
 using HotChocolate.Authorization;
 using System.Security.Claims;
 using TaskManagement.Application.Interfaces;
+using TaskManagement.Application.DTOs.Responses;
 
 namespace TaskManagement.API.GraphQL;
 
@@ -37,7 +39,7 @@ public class Query
     /// Get all projects (filtered by owner for regular users, admins see all)
     /// </summary>
     [Authorize]
-    public async Task<IEnumerable<TaskManagement.Domain.Entities.Project>> GetProjects(
+    public async Task<IEnumerable<ProjectResponseDto>> GetProjects(
         [Service] IProjectService projectService,
         ClaimsPrincipal claimsPrincipal)
     {
@@ -50,7 +52,7 @@ public class Query
     /// Get project by ID (only if user owns it or is admin)
     /// </summary>
     [Authorize]
-    public async Task<TaskManagement.Domain.Entities.Project?> GetProject(
+    public async Task<ProjectResponseDto?> GetProject(
         int id,
         [Service] IProjectService projectService,
         ClaimsPrincipal claimsPrincipal)
@@ -72,7 +74,7 @@ public class Query
     /// Get all tasks (filtered by user's projects for regular users, admins see all)
     /// </summary>
     [Authorize]
-    public async Task<IEnumerable<TaskManagement.Domain.Entities.Task>> GetTasks(
+    public async Task<IEnumerable<TaskResponseDto>> GetTasks(
         int? projectId,
         [Service] ITaskService taskService,
         ClaimsPrincipal claimsPrincipal)
@@ -86,14 +88,14 @@ public class Query
         }
 
         // For now, return empty if no projectId (we don't have GetAllTasks yet)
-        return new List<TaskManagement.Domain.Entities.Task>();
+        return new List<TaskResponseDto>();
     }
 
     /// <summary>
     /// Get task by ID
     /// </summary>
     [Authorize]
-    public async Task<TaskManagement.Domain.Entities.Task?> GetTask(
+    public async Task<TaskResponseDto?> GetTask(
         int id,
         [Service] ITaskService taskService,
         ClaimsPrincipal claimsPrincipal)

@@ -1,4 +1,6 @@
 using TaskManagement.Infrastructure.Models;
+using TaskManagement.Domain.Entities;
+using TaskManagement.Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authorization;
 using System.Security.Claims;
@@ -42,23 +44,22 @@ public class UserMutation
         firstName = firstName.Trim();
         lastName = lastName.Trim();
 
-        // Check if user already exists
-        var existingUser = await context.Users.FirstOrDefaultAsync(u => u.Email == email);
+        // Check if user already exists (search by email value)
+        var existingUser = await context.Users
+            .Where(u => u.Email.Value == email.ToLower())
+            .FirstOrDefaultAsync();
         if (existingUser != null)
         {
             throw new GraphQLException("User with this email already exists");
         }
 
-        // Create new user
-        var user = new User
-        {
-            Email = email,
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword(password),
-            FirstName = firstName,
-            LastName = lastName,
-            Role = role,
-            CreatedAt = DateTime.UtcNow
-        };
+        // Use domain factory method to create user
+        var user = User.Create(
+            email,
+            BCrypt.Net.BCrypt.HashPassword(password),
+            firstName,
+            lastName,
+            role);
 
         context.Users.Add(user);
         await context.SaveChangesAsync();
@@ -91,58 +92,27 @@ public class UserMutation
             throw new GraphQLException("You cannot change your own role");
         }
 
-        // Validate and update email
-        if (email != null)
-        {
-            if (string.IsNullOrWhiteSpace(email) || email.Length > 255)
-                throw new GraphQLException("Email must be between 1 and 255 characters");
+        // Prepare values for domain update (use current values if not provided)
+        var newFirstName = firstName ?? user.FirstName;
+        var newLastName = lastName ?? user.LastName;
+        var newEmail = email ?? user.Email.Value;
 
-            email = email.Trim();
+        // Update user details using domain method
+        user.UpdateDetails(newFirstName, newLastName, newEmail);
 
-            // Check for duplicate email
-            var existingUser = await context.Users.FirstOrDefaultAsync(u => u.Email == email && u.Id != id);
-            if (existingUser != null)
-            {
-                throw new GraphQLException("Another user with this email already exists");
-            }
-
-            user.Email = email;
-        }
-
-        // Validate and update password (if provided)
+        // Update password if provided
         if (!string.IsNullOrWhiteSpace(password))
         {
             if (password.Length < 8 || password.Length > 128)
                 throw new GraphQLException("Password must be between 8 and 128 characters");
 
-            user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(password);
+            user.UpdatePassword(BCrypt.Net.BCrypt.HashPassword(password));
         }
 
-        // Validate and update first name
-        if (firstName != null)
-        {
-            if (string.IsNullOrWhiteSpace(firstName) || firstName.Length > 100)
-                throw new GraphQLException("First name must be between 1 and 100 characters");
-
-            user.FirstName = firstName.Trim();
-        }
-
-        // Validate and update last name
-        if (lastName != null)
-        {
-            if (string.IsNullOrWhiteSpace(lastName) || lastName.Length > 100)
-                throw new GraphQLException("Last name must be between 1 and 100 characters");
-
-            user.LastName = lastName.Trim();
-        }
-
-        // Validate and update role
+        // Update role if provided
         if (role != null)
         {
-            if (role != "Admin" && role != "User")
-                throw new GraphQLException("Role must be either 'Admin' or 'User'");
-
-            user.Role = role;
+            user.ChangeRole(role, adminUserId);
         }
 
         await context.SaveChangesAsync();

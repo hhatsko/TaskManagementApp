@@ -1,6 +1,7 @@
-﻿using System;
-using System.Collections.Generic;
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
+using TaskManagement.Domain.Entities;
+using TaskManagement.Domain.ValueObjects;
+using DomainTaskStatus = TaskManagement.Domain.ValueObjects.TaskStatus;
 
 namespace TaskManagement.Infrastructure.Models;
 
@@ -21,7 +22,7 @@ public partial class TaskManagementDbContext : DbContext
 
     public virtual DbSet<Project> Projects { get; set; }
 
-    public virtual DbSet<Task> Tasks { get; set; }
+    public virtual DbSet<Domain.Entities.Task> Tasks { get; set; }
 
     public virtual DbSet<User> Users { get; set; }
 
@@ -31,6 +32,7 @@ public partial class TaskManagementDbContext : DbContext
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        // ActivityLog configuration
         modelBuilder.Entity<ActivityLog>(entity =>
         {
             entity.HasKey(e => e.Id).HasName("PK__Activity__3214EC0777D3460B");
@@ -43,12 +45,15 @@ public partial class TaskManagementDbContext : DbContext
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("(getutcdate())");
             entity.Property(e => e.EntityType).HasMaxLength(100);
 
-            entity.HasOne(d => d.User).WithMany(p => p.ActivityLogs)
+            // No navigation to User.ActivityLogs as it's not in Domain
+            entity.HasOne(d => d.User)
+                .WithMany()
                 .HasForeignKey(d => d.UserId)
                 .OnDelete(DeleteBehavior.SetNull)
                 .HasConstraintName("FK_ActivityLogs_Users");
         });
 
+        // Comment configuration
         modelBuilder.Entity<Comment>(entity =>
         {
             entity.HasKey(e => e.Id).HasName("PK__Comments__3214EC072A80AAE9");
@@ -63,12 +68,15 @@ public partial class TaskManagementDbContext : DbContext
                 .HasForeignKey(d => d.TaskId)
                 .HasConstraintName("FK_Comments_Tasks");
 
-            entity.HasOne(d => d.User).WithMany(p => p.Comments)
+            // No navigation to User.Comments as it's not in Domain
+            entity.HasOne(d => d.User)
+                .WithMany()
                 .HasForeignKey(d => d.UserId)
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("FK_Comments_Users");
         });
 
+        // Project configuration
         modelBuilder.Entity<Project>(entity =>
         {
             entity.HasKey(e => e.Id).HasName("PK__Projects__3214EC07513C7776");
@@ -79,13 +87,16 @@ public partial class TaskManagementDbContext : DbContext
             entity.Property(e => e.Name).HasMaxLength(200);
             entity.Property(e => e.UpdatedAt).HasDefaultValueSql("(getutcdate())");
 
-            entity.HasOne(d => d.Owner).WithMany(p => p.Projects)
+            entity.HasOne(d => d.Owner).WithMany(p => p.OwnedProjects)
                 .HasForeignKey(d => d.OwnerId)
+                .OnDelete(DeleteBehavior.Restrict)
                 .HasConstraintName("FK_Projects_Users");
         });
 
-        modelBuilder.Entity<Task>(entity =>
+        // Task configuration
+        modelBuilder.Entity<Domain.Entities.Task>(entity =>
         {
+            entity.ToTable("Tasks");
             entity.HasKey(e => e.Id).HasName("PK__Tasks__3214EC071328B790");
 
             entity.HasIndex(e => e.AssignedToId, "IX_Tasks_AssignedToId");
@@ -95,16 +106,21 @@ public partial class TaskManagementDbContext : DbContext
             entity.HasIndex(e => e.Status, "IX_Tasks_Status");
 
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("(getutcdate())");
+
+            // Store Priority enum as integer
             entity.Property(e => e.Priority)
-                .HasMaxLength(50)
-                .HasDefaultValue("Medium");
+                .HasConversion<int>()
+                .HasDefaultValue((int)Priority.Medium);
+
+            // Store TaskStatus enum as integer
             entity.Property(e => e.Status)
-                .HasMaxLength(50)
-                .HasDefaultValue("Todo");
+                .HasConversion<int>()
+                .HasDefaultValue((int)DomainTaskStatus.Todo);
+
             entity.Property(e => e.Title).HasMaxLength(255);
             entity.Property(e => e.UpdatedAt).HasDefaultValueSql("(getutcdate())");
 
-            entity.HasOne(d => d.AssignedTo).WithMany(p => p.Tasks)
+            entity.HasOne(d => d.AssignedTo).WithMany(p => p.AssignedTasks)
                 .HasForeignKey(d => d.AssignedToId)
                 .HasConstraintName("FK_Tasks_Users");
 
@@ -113,6 +129,7 @@ public partial class TaskManagementDbContext : DbContext
                 .HasConstraintName("FK_Tasks_Projects");
         });
 
+        // User configuration
         modelBuilder.Entity<User>(entity =>
         {
             entity.HasKey(e => e.Id).HasName("PK__Users__3214EC07564F243A");
@@ -120,7 +137,16 @@ public partial class TaskManagementDbContext : DbContext
             entity.HasIndex(e => e.Email, "UQ__Users__A9D10534219EEB44").IsUnique();
 
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("(getutcdate())");
-            entity.Property(e => e.Email).HasMaxLength(255);
+
+            // Store Email value object - map directly to column
+            entity.OwnsOne(e => e.Email, builder =>
+            {
+                builder.Property(v => v.Value)
+                    .HasColumnName("Email")
+                    .HasMaxLength(255)
+                    .IsRequired();
+            });
+
             entity.Property(e => e.FirstName).HasMaxLength(100);
             entity.Property(e => e.LastName).HasMaxLength(100);
             entity.Property(e => e.Role)
