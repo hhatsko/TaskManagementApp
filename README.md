@@ -542,11 +542,13 @@ Resolve TypeScript and runtime errors."
 ### Setup from Scratch
 
 **1. Clone or navigate to the project folder:**
+
 ```powershell
 cd C:\ze_courses\TaskManagementApp
 ```
 
 **2. Create the database and seed data:**
+
 ```powershell
 sqlcmd -S "(localdb)\mssqllocaldb" -i "database\scripts\01_CreateDatabase.sql"
 sqlcmd -S "(localdb)\mssqllocaldb" -i "database\scripts\02_CreateTables.sql"
@@ -555,19 +557,23 @@ sqlcmd -S "(localdb)\mssqllocaldb" -i "database\scripts\04_UpdatePasswords.sql"
 ```
 
 **3. Install backend dependencies and run:**
+
 ```powershell
 cd backend\TaskManagement.API
 dotnet restore
 dotnet run
 ```
+
 Backend will start on: **http://localhost:5113**
 
 **4. Install frontend dependencies and run (in new terminal):**
+
 ```powershell
 cd frontend
 npm install --legacy-peer-deps
 npm run dev
 ```
+
 Frontend will start on: **http://localhost:5173**
 
 ### Login Credentials
@@ -581,6 +587,65 @@ Frontend will start on: **http://localhost:5173**
 - **Frontend:** http://localhost:5173
 - **Backend GraphQL API:** http://localhost:5113/graphql
 - **Database:** (localdb)\mssqllocaldb - TaskManagementDB
+
+---
+
+## 🔧 Refactoring Project (In Progress)
+
+**Status:** Architecture Improvement Phase  
+**Goal:** Elevate from 6.5/10 (junior/mid) to 8.5/10 (senior level)  
+**Progress:** 0% (0 of 14 critical tasks)
+
+After completing the initial implementation, a comprehensive technical review identified architectural improvements needed for senior-level quality:
+
+### Review Documents
+
+Complete technical assessment available in `docs/review/`:
+
+- **Grade:** 6.5/10 (currently)
+- **Target:** 8.5/10 (senior level)
+- **Critical Issues:** Empty domain layer, no repository pattern, zero test coverage
+- **Improvement Plan:** 28-36 hours of refactoring across 14 prioritized tasks
+
+### Refactoring Documentation
+
+See `docs/refactoring/` for complete improvement workflow:
+
+- **[README.md](./docs/refactoring/README.md)** - Refactoring overview and strategy
+- **[WORKFLOW.md](./docs/refactoring/WORKFLOW.md)** - Two-session collaboration process
+- **[PROGRESS.md](./docs/refactoring/PROGRESS.md)** - Real-time task tracking
+- **[tasks/](./docs/refactoring/tasks/)** - Detailed task specifications
+
+### What's Being Improved
+
+**Phase 1: Architecture (16-20h)**
+
+- ⏳ Rich domain layer with business logic
+- ⏳ Repository pattern for data abstraction
+- ⏳ Unit of Work for transaction management
+- ⏳ Service layer separating business logic
+- ⏳ FluentValidation for centralized validation
+
+**Phase 2: Testing (12-16h)**
+
+- ⏳ Unit test infrastructure (xUnit, Moq)
+- ⏳ Domain entity tests (70%+ coverage)
+- ⏳ Service layer tests
+- ⏳ GraphQL integration tests
+
+**Current Task:** Task 1.1 - Domain Layer Foundation ([specification](./docs/refactoring/tasks/task-1.1-domain-entities.md))
+
+### Why Document This?
+
+This refactoring demonstrates:
+
+- ✅ Ability to identify architectural issues
+- ✅ Professional code review process
+- ✅ Commitment to quality improvement
+- ✅ Understanding of Clean Architecture principles
+- ✅ Growth mindset and continuous learning
+
+**Note:** The original implementation successfully met all course requirements. This refactoring is voluntary improvement work to achieve senior-level architecture quality.
 
 ---
 
