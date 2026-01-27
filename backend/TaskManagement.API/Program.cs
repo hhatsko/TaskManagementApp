@@ -76,6 +76,7 @@ builder.Services
     .AddQueryType<Query>()
     .AddMutationType<Mutation>()
     .AddTypeExtension<UserMutation>()
+    .AddAuthorization()
     .AddProjections()
     .AddFiltering()
     .AddSorting();
