@@ -10,6 +10,8 @@ using TaskManagement.Infrastructure.Repositories;
 using TaskManagement.Infrastructure.Persistence;
 using TaskManagement.Application.Interfaces;
 using TaskManagement.Application.Services;
+using FluentValidation;
+using TaskManagement.Application.Validators;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -29,6 +31,9 @@ builder.Services.AddScoped<ICommentRepository, CommentRepository>();
 // Add Application Services
 builder.Services.AddScoped<IProjectService, ProjectService>();
 builder.Services.AddScoped<ITaskService, TaskService>();
+
+// FluentValidation
+builder.Services.AddValidatorsFromAssemblyContaining<CreateProjectDtoValidator>();
 
 // Add TokenService
 builder.Services.AddSingleton<TokenService>();

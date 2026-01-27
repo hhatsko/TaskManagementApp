@@ -7,6 +7,9 @@ using BCrypt.Net;
 using TaskManagement.Application.Interfaces;
 using TaskManagement.Application.DTOs;
 using TaskManagement.Domain.ValueObjects;
+using FluentValidation;
+using DomainProject = TaskManagement.Domain.Entities.Project;
+using DomainTask = TaskManagement.Domain.Entities.Task;
 
 namespace TaskManagement.API.GraphQL;
 
@@ -107,14 +110,23 @@ public class Mutation
     /// Create a new project
     /// </summary>
     [Authorize]
-    public async Task<TaskManagement.Domain.Entities.Project> CreateProject(
+    public async Task<DomainProject> CreateProject(
         string name,
         string? description,
         [Service] IProjectService projectService,
+        [Service] IValidator<CreateProjectDto> validator,
         ClaimsPrincipal claimsPrincipal)
     {
         var userId = int.Parse(claimsPrincipal.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "0");
         var dto = new CreateProjectDto(name, description);
+
+        // Validate
+        var validationResult = await validator.ValidateAsync(dto);
+        if (!validationResult.IsValid)
+        {
+            var errors = string.Join("; ", validationResult.Errors.Select(e => e.ErrorMessage));
+            throw new GraphQLException(errors);
+        }
 
         return await projectService.CreateProjectAsync(dto, userId);
     }
@@ -123,16 +135,25 @@ public class Mutation
     /// Update an existing project
     /// </summary>
     [Authorize]
-    public async Task<TaskManagement.Domain.Entities.Project> UpdateProject(
+    public async Task<DomainProject> UpdateProject(
         int id,
         string name,
         string? description,
         [Service] IProjectService projectService,
+        [Service] IValidator<UpdateProjectDto> validator,
         ClaimsPrincipal claimsPrincipal)
     {
         var userId = int.Parse(claimsPrincipal.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "0");
         var role = claimsPrincipal.FindFirst(ClaimTypes.Role)?.Value;
         var dto = new UpdateProjectDto(id, name, description);
+
+        // Validate
+        var validationResult = await validator.ValidateAsync(dto);
+        if (!validationResult.IsValid)
+        {
+            var errors = string.Join("; ", validationResult.Errors.Select(e => e.ErrorMessage));
+            throw new GraphQLException(errors);
+        }
 
         return await projectService.UpdateProjectAsync(dto, userId, role);
     }
@@ -149,6 +170,10 @@ public class Mutation
         var userId = int.Parse(claimsPrincipal.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "0");
         var role = claimsPrincipal.FindFirst(ClaimTypes.Role)?.Value;
 
+        // Validate ID
+        if (id <= 0)
+            throw new GraphQLException("Project ID must be greater than 0.");
+
         await projectService.DeleteProjectAsync(id, userId, role);
         return true;
     }
@@ -157,10 +182,11 @@ public class Mutation
     /// Create a new task
     /// </summary>
     [Authorize]
-    public async Task<TaskManagement.Domain.Entities.Task> CreateTask(
+    public async Task<DomainTask> CreateTask(
         int projectId,
         string title,
         [Service] ITaskService taskService,
+        [Service] IValidator<CreateTaskDto> validator,
         ClaimsPrincipal claimsPrincipal,
         string? description = null,
         string priority = "Medium",
@@ -175,10 +201,19 @@ public class Mutation
             "Low" => Priority.Low,
             "Medium" => Priority.Medium,
             "High" => Priority.High,
+            "Critical" => Priority.Critical,
             _ => Priority.Medium
         };
 
         var dto = new CreateTaskDto(projectId, title, description, priorityEnum, dueDate);
+
+        // Validate
+        var validationResult = await validator.ValidateAsync(dto);
+        if (!validationResult.IsValid)
+        {
+            var errors = string.Join("; ", validationResult.Errors.Select(e => e.ErrorMessage));
+            throw new GraphQLException(errors);
+        }
 
         return await taskService.CreateTaskAsync(dto, userId, role);
     }
@@ -187,13 +222,14 @@ public class Mutation
     /// Update an existing task
     /// </summary>
     [Authorize]
-    public async Task<TaskManagement.Domain.Entities.Task> UpdateTask(
+    public async Task<DomainTask> UpdateTask(
         int id,
         string title,
         string? description,
         string priority,
         DateTime? dueDate,
         [Service] ITaskService taskService,
+        [Service] IValidator<UpdateTaskDto> validator,
         ClaimsPrincipal claimsPrincipal)
     {
         var userId = int.Parse(claimsPrincipal.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "0");
@@ -205,10 +241,19 @@ public class Mutation
             "Low" => Priority.Low,
             "Medium" => Priority.Medium,
             "High" => Priority.High,
+            "Critical" => Priority.Critical,
             _ => Priority.Medium
         };
 
         var dto = new UpdateTaskDto(id, title, description, priorityEnum, dueDate);
+
+        // Validate
+        var validationResult = await validator.ValidateAsync(dto);
+        if (!validationResult.IsValid)
+        {
+            var errors = string.Join("; ", validationResult.Errors.Select(e => e.ErrorMessage));
+            throw new GraphQLException(errors);
+        }
 
         return await taskService.UpdateTaskAsync(dto, userId, role);
     }
@@ -224,6 +269,10 @@ public class Mutation
     {
         var userId = int.Parse(claimsPrincipal.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "0");
         var role = claimsPrincipal.FindFirst(ClaimTypes.Role)?.Value;
+
+        // Validate ID
+        if (id <= 0)
+            throw new GraphQLException("Task ID must be greater than 0.");
 
         await taskService.DeleteTaskAsync(id, userId, role);
         return true;
