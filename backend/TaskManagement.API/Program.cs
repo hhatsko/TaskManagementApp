@@ -31,6 +31,7 @@ builder.Services.AddScoped<ICommentRepository, CommentRepository>();
 // Add Application Services
 builder.Services.AddScoped<IProjectService, ProjectService>();
 builder.Services.AddScoped<ITaskService, TaskService>();
+builder.Services.AddScoped<IAuthService, AuthService>();
 
 // FluentValidation
 builder.Services.AddValidatorsFromAssemblyContaining<CreateProjectDtoValidator>();

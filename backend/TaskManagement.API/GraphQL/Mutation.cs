@@ -1,15 +1,13 @@
 using TaskManagement.Infrastructure.Models;
 using TaskManagement.Domain.Entities;
-using TaskManagement.Domain.ValueObjects;
-using Microsoft.EntityFrameworkCore;
 using TaskManagement.API.Services;
 using HotChocolate.Authorization;
 using System.Security.Claims;
-using BCrypt.Net;
 using TaskManagement.Application.Interfaces;
 using TaskManagement.Application.DTOs;
 using TaskManagement.Application.DTOs.Responses;
 using TaskManagement.Application.Mappings;
+using TaskManagement.Domain.ValueObjects;
 using FluentValidation;
 
 namespace TaskManagement.API.GraphQL;
@@ -22,29 +20,27 @@ public class Mutation
     public async Task<AuthResponseDto> Login(
         string email,
         string password,
-        [Service] TaskManagementDbContext context,
-        [Service] TokenService tokenService)
+        [Service] IAuthService authService,
+        [Service] TokenService tokenService,
+        [Service] IValidator<LoginDto> validator)
     {
-        var user = await context.Users.FirstOrDefaultAsync(u => u.Email.Value == email.ToLower());
+        var dto = new LoginDto(email, password);
 
-        if (user == null)
+        // Validate
+        var validationResult = await validator.ValidateAsync(dto);
+        if (!validationResult.IsValid)
         {
-            throw new GraphQLException("Invalid email or password");
+            var errors = string.Join("; ", validationResult.Errors.Select(e => e.ErrorMessage));
+            throw new GraphQLException(errors);
         }
 
-        // Verify password using BCrypt
-        bool isPasswordValid = BCrypt.Net.BCrypt.Verify(password, user.PasswordHash);
-        if (!isPasswordValid)
-        {
-            throw new GraphQLException("Invalid email or password");
-        }
+        // Authenticate via service
+        var user = await authService.LoginAsync(dto);
 
+        // Generate token (infrastructure concern)
         var token = tokenService.GenerateToken(user);
 
-        return new AuthResponseDto(
-            token,
-            new UserResponseDto(user.Id, user.Email.Value, user.FirstName, user.LastName, user.Role, user.CreatedAt)
-        );
+        return new AuthResponseDto(token, user.ToResponseDto());
     }
 
     /// <summary>
@@ -55,50 +51,27 @@ public class Mutation
         string password,
         string firstName,
         string lastName,
-        [Service] TaskManagementDbContext context,
-        [Service] TokenService tokenService)
+        [Service] IAuthService authService,
+        [Service] TokenService tokenService,
+        [Service] IValidator<RegisterDto> validator)
     {
-        // Validate inputs
-        if (string.IsNullOrWhiteSpace(email) || email.Length > 255)
-            throw new GraphQLException("Email must be between 1 and 255 characters");
+        var dto = new RegisterDto(email, password, firstName, lastName);
 
-        if (string.IsNullOrWhiteSpace(password) || password.Length < 8 || password.Length > 128)
-            throw new GraphQLException("Password must be between 8 and 128 characters");
-
-        if (string.IsNullOrWhiteSpace(firstName) || firstName.Length > 100)
-            throw new GraphQLException("First name must be between 1 and 100 characters");
-
-        if (string.IsNullOrWhiteSpace(lastName) || lastName.Length > 100)
-            throw new GraphQLException("Last name must be between 1 and 100 characters");
-
-        // Trim inputs
-        email = email.Trim();
-        firstName = firstName.Trim();
-        lastName = lastName.Trim();
-
-        // Check if user already exists
-        var existingUser = await context.Users.FirstOrDefaultAsync(u => u.Email.Value == email.ToLower());
-        if (existingUser != null)
+        // Validate
+        var validationResult = await validator.ValidateAsync(dto);
+        if (!validationResult.IsValid)
         {
-            throw new GraphQLException("User with this email already exists");
+            var errors = string.Join("; ", validationResult.Errors.Select(e => e.ErrorMessage));
+            throw new GraphQLException(errors);
         }
 
-        // Use domain factory method to create user
-        var user = User.Create(
-            email,
-            BCrypt.Net.BCrypt.HashPassword(password),
-            firstName,
-            lastName);
+        // Register via service
+        var user = await authService.RegisterAsync(dto);
 
-        context.Users.Add(user);
-        await context.SaveChangesAsync();
-
+        // Generate token (infrastructure concern)
         var token = tokenService.GenerateToken(user);
 
-        return new AuthResponseDto(
-            token,
-            new UserResponseDto(user.Id, user.Email.Value, user.FirstName, user.LastName, user.Role, user.CreatedAt)
-        );
+        return new AuthResponseDto(token, user.ToResponseDto());
     }
 
     /// <summary>
