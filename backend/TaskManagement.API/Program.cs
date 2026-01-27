@@ -8,6 +8,8 @@ using System.Text;
 using TaskManagement.Domain.Interfaces;
 using TaskManagement.Infrastructure.Repositories;
 using TaskManagement.Infrastructure.Persistence;
+using TaskManagement.Application.Interfaces;
+using TaskManagement.Application.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -23,6 +25,10 @@ builder.Services.AddScoped<IProjectRepository, ProjectRepository>();
 builder.Services.AddScoped<ITaskRepository, TaskRepository>();
 builder.Services.AddScoped<IUserRepository, UserRepository>();
 builder.Services.AddScoped<ICommentRepository, CommentRepository>();
+
+// Add Application Services
+builder.Services.AddScoped<IProjectService, ProjectService>();
+builder.Services.AddScoped<ITaskService, TaskService>();
 
 // Add TokenService
 builder.Services.AddSingleton<TokenService>();

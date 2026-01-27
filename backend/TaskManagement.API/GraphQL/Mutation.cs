@@ -1,9 +1,12 @@
 using TaskManagement.Infrastructure.Models;
 using Microsoft.EntityFrameworkCore;
 using TaskManagement.API.Services;
-using Microsoft.AspNetCore.Authorization;
+using HotChocolate.Authorization;
 using System.Security.Claims;
 using BCrypt.Net;
+using TaskManagement.Application.Interfaces;
+using TaskManagement.Application.DTOs;
+using TaskManagement.Domain.ValueObjects;
 
 namespace TaskManagement.API.GraphQL;
 
@@ -104,88 +107,34 @@ public class Mutation
     /// Create a new project
     /// </summary>
     [Authorize]
-    public async Task<Project> CreateProject(
-        [Service] TaskManagementDbContext context,
-        ClaimsPrincipal claimsPrincipal,
+    public async Task<TaskManagement.Domain.Entities.Project> CreateProject(
         string name,
-        string? description)
+        string? description,
+        [Service] IProjectService projectService,
+        ClaimsPrincipal claimsPrincipal)
     {
-        // Validate inputs
-        if (string.IsNullOrWhiteSpace(name) || name.Length > 200)
-            throw new GraphQLException("Project name must be between 1 and 200 characters");
-
-        if (description != null && description.Length > 2000)
-            throw new GraphQLException("Project description cannot exceed 2000 characters");
-
-        // Trim inputs
-        name = name.Trim();
-        description = description?.Trim();
-
         var userId = int.Parse(claimsPrincipal.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "0");
+        var dto = new CreateProjectDto(name, description);
 
-        var project = new Project
-        {
-            Name = name,
-            Description = description,
-            OwnerId = userId,
-            CreatedAt = DateTime.UtcNow,
-            UpdatedAt = DateTime.UtcNow
-        };
-
-        context.Projects.Add(project);
-        await context.SaveChangesAsync();
-
-        // Log activity
-        await LogActivity(context, "Project", project.Id, "Created", userId,
-            $"{{\"Name\":\"{name}\",\"Description\":\"{description}\"}}");
-
-        return project;
+        return await projectService.CreateProjectAsync(dto, userId);
     }
 
     /// <summary>
     /// Update an existing project
     /// </summary>
     [Authorize]
-    public async Task<Project> UpdateProject(
-        [Service] TaskManagementDbContext context,
-        ClaimsPrincipal claimsPrincipal,
+    public async Task<TaskManagement.Domain.Entities.Project> UpdateProject(
         int id,
-        string? name,
-        string? description)
+        string name,
+        string? description,
+        [Service] IProjectService projectService,
+        ClaimsPrincipal claimsPrincipal)
     {
-        // Validate inputs
-        if (name != null && (string.IsNullOrWhiteSpace(name) || name.Length > 200))
-            throw new GraphQLException("Project name must be between 1 and 200 characters");
-
-        if (description != null && description.Length > 2000)
-            throw new GraphQLException("Project description cannot exceed 2000 characters");
-
-        // Trim inputs
-        name = name?.Trim();
-        description = description?.Trim();
-
         var userId = int.Parse(claimsPrincipal.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "0");
-        var userRole = claimsPrincipal.FindFirst(ClaimTypes.Role)?.Value;
+        var role = claimsPrincipal.FindFirst(ClaimTypes.Role)?.Value;
+        var dto = new UpdateProjectDto(id, name, description);
 
-        var project = await context.Projects.FindAsync(id)
-            ?? throw new Exception($"Project with ID {id} not found");
-
-        // Only owner or admin can update
-        if (project.OwnerId != userId && userRole != "Admin")
-        {
-            throw new GraphQLException("You don't have permission to update this project");
-        }
-
-        if (name != null) project.Name = name;
-        if (description != null) project.Description = description;
-        project.UpdatedAt = DateTime.UtcNow;
-
-        await context.SaveChangesAsync();
-
-        await LogActivity(context, "Project", id, "Updated", project.OwnerId,
-            $"{{\"Name\":\"{name}\",\"Description\":\"{description}\"}}");
-
-        return project;
+        return await projectService.UpdateProjectAsync(dto, userId, role);
     }
 
     /// <summary>
@@ -193,27 +142,14 @@ public class Mutation
     /// </summary>
     [Authorize]
     public async Task<bool> DeleteProject(
-        [Service] TaskManagementDbContext context,
-        ClaimsPrincipal claimsPrincipal,
-        int id)
+        int id,
+        [Service] IProjectService projectService,
+        ClaimsPrincipal claimsPrincipal)
     {
         var userId = int.Parse(claimsPrincipal.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "0");
-        var userRole = claimsPrincipal.FindFirst(ClaimTypes.Role)?.Value;
+        var role = claimsPrincipal.FindFirst(ClaimTypes.Role)?.Value;
 
-        var project = await context.Projects.FindAsync(id);
-        if (project == null) return false;
-
-        // Only owner or admin can delete
-        if (project.OwnerId != userId && userRole != "Admin")
-        {
-            throw new GraphQLException("You don't have permission to delete this project");
-        }
-
-        await LogActivity(context, "Project", id, "Deleted", project.OwnerId,
-            $"{{\"Name\":\"{project.Name}\"}}");
-
-        context.Projects.Remove(project);
-        await context.SaveChangesAsync();
+        await projectService.DeleteProjectAsync(id, userId, role);
         return true;
     }
 
@@ -221,122 +157,75 @@ public class Mutation
     /// Create a new task
     /// </summary>
     [Authorize]
-    public async Task<Infrastructure.Models.Task> CreateTask(
-        [Service] TaskManagementDbContext context,
-        string title,
-        string? description,
+    public async Task<TaskManagement.Domain.Entities.Task> CreateTask(
         int projectId,
-        string status = "Todo",
+        string title,
+        [Service] ITaskService taskService,
+        ClaimsPrincipal claimsPrincipal,
+        string? description = null,
         string priority = "Medium",
-        int? assignedToId = null,
         DateTime? dueDate = null)
     {
-        // Validate inputs
-        if (string.IsNullOrWhiteSpace(title) || title.Length > 255)
-            throw new GraphQLException("Task title must be between 1 and 255 characters");
+        var userId = int.Parse(claimsPrincipal.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "0");
+        var role = claimsPrincipal.FindFirst(ClaimTypes.Role)?.Value;
 
-        if (description != null && description.Length > 4000)
-            throw new GraphQLException("Task description cannot exceed 4000 characters");
-
-        // Trim inputs
-        title = title.Trim();
-        description = description?.Trim();
-
-        var task = new Infrastructure.Models.Task
+        // Map string priority to enum
+        var priorityEnum = priority switch
         {
-            Title = title,
-            Description = description,
-            ProjectId = projectId,
-            Status = status,
-            Priority = priority,
-            AssignedToId = assignedToId,
-            DueDate = dueDate,
-            CreatedAt = DateTime.UtcNow,
-            UpdatedAt = DateTime.UtcNow
+            "Low" => Priority.Low,
+            "Medium" => Priority.Medium,
+            "High" => Priority.High,
+            _ => Priority.Medium
         };
 
-        context.Tasks.Add(task);
-        await context.SaveChangesAsync();
+        var dto = new CreateTaskDto(projectId, title, description, priorityEnum, dueDate);
 
-        var project = await context.Projects.FindAsync(projectId);
-        await LogActivity(context, "Task", task.Id, "Created", project?.OwnerId ?? 0,
-            $"{{\"Title\":\"{title}\",\"Status\":\"{status}\",\"Priority\":\"{priority}\"}}");
-
-        return task;
+        return await taskService.CreateTaskAsync(dto, userId, role);
     }
 
     /// <summary>
     /// Update an existing task
     /// </summary>
     [Authorize]
-    public async Task<Infrastructure.Models.Task> UpdateTask(
-        [Service] TaskManagementDbContext context,
+    public async Task<TaskManagement.Domain.Entities.Task> UpdateTask(
         int id,
-        string? title,
+        string title,
         string? description,
-        string? status,
-        string? priority,
-        int? assignedToId,
-        DateTime? dueDate)
+        string priority,
+        DateTime? dueDate,
+        [Service] ITaskService taskService,
+        ClaimsPrincipal claimsPrincipal)
     {
-        // Validate inputs
-        if (title != null && (string.IsNullOrWhiteSpace(title) || title.Length > 255))
-            throw new GraphQLException("Task title must be between 1 and 255 characters");
+        var userId = int.Parse(claimsPrincipal.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "0");
+        var role = claimsPrincipal.FindFirst(ClaimTypes.Role)?.Value;
 
-        if (description != null && description.Length > 4000)
-            throw new GraphQLException("Task description cannot exceed 4000 characters");
-
-        // Trim inputs
-        title = title?.Trim();
-        description = description?.Trim();
-
-        var task = await context.Tasks.FindAsync(id)
-            ?? throw new Exception($"Task with ID {id} not found");
-
-        var oldStatus = task.Status;
-        var changes = new List<string>();
-
-        if (title != null && title != task.Title)
+        // Map string priority to enum
+        var priorityEnum = priority switch
         {
-            changes.Add($"\"Title\":\"{title}\"");
-            task.Title = title;
-        }
-        if (description != null) task.Description = description;
-        if (status != null && status != task.Status)
-        {
-            changes.Add($"\"OldStatus\":\"{oldStatus}\",\"NewStatus\":\"{status}\"");
-            task.Status = status;
-        }
-        if (priority != null) task.Priority = priority;
-        if (assignedToId.HasValue) task.AssignedToId = assignedToId.Value;
-        if (dueDate.HasValue) task.DueDate = dueDate.Value;
+            "Low" => Priority.Low,
+            "Medium" => Priority.Medium,
+            "High" => Priority.High,
+            _ => Priority.Medium
+        };
 
-        task.UpdatedAt = DateTime.UtcNow;
-        await context.SaveChangesAsync();
+        var dto = new UpdateTaskDto(id, title, description, priorityEnum, dueDate);
 
-        var project = await context.Projects.FindAsync(task.ProjectId);
-        var action = oldStatus != task.Status ? "StatusChanged" : "Updated";
-        await LogActivity(context, "Task", id, action, project?.OwnerId ?? 0,
-            $"{{{string.Join(",", changes)}}}");
-
-        return task;
+        return await taskService.UpdateTaskAsync(dto, userId, role);
     }
 
     /// <summary>
     /// Delete a task
     /// </summary>
     [Authorize]
-    public async Task<bool> DeleteTask([Service] TaskManagementDbContext context, int id)
+    public async Task<bool> DeleteTask(
+        int id,
+        [Service] ITaskService taskService,
+        ClaimsPrincipal claimsPrincipal)
     {
-        var task = await context.Tasks.FindAsync(id);
-        if (task == null) return false;
+        var userId = int.Parse(claimsPrincipal.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "0");
+        var role = claimsPrincipal.FindFirst(ClaimTypes.Role)?.Value;
 
-        var project = await context.Projects.FindAsync(task.ProjectId);
-        await LogActivity(context, "Task", id, "Deleted", project?.OwnerId ?? 0,
-            $"{{\"Title\":\"{task.Title}\"}}");
-
-        context.Tasks.Remove(task);
-        await context.SaveChangesAsync();
+        await taskService.DeleteTaskAsync(id, userId, role);
         return true;
     }
 
