@@ -31,10 +31,10 @@ Write comprehensive integration tests for GraphQL API and data persistence to en
   - Authorization checks
 
 - **Database Integration:**
-  - Entity persistence
-  - Relationship integrity
+  - Entity persistence with SQL Server LocalDB
+  - Relationship integrity (FK constraints)
   - Transaction handling
-  - InMemory database for tests
+  - Isolated database per test run
 
 - **API Layer:**
   - Request/response flow
@@ -398,26 +398,29 @@ public abstract class TestBase : IClassFixture<WebApplicationFactory<Program>>
 {
     protected readonly WebApplicationFactory<Program> Factory;
     protected readonly HttpClient Client;
+    private readonly string _databaseName;
 
     protected TestBase(WebApplicationFactory<Program> factory)
     {
+        _databaseName = $"TaskManagementTest_{Guid.NewGuid()}";
+        
         Factory = factory.WithWebHostBuilder(builder =>
         {
             builder.ConfigureServices(services =>
             {
-                // Remove existing DbContext
+                // Remove existing DbContext registration
                 var descriptor = services.SingleOrDefault(
                     d => d.ServiceType == typeof(DbContextOptions<TaskManagementDbContext>));
                 if (descriptor != null)
                     services.Remove(descriptor);
 
-                // Add InMemory database
+                // Add SQL Server LocalDB with unique database per test
                 services.AddDbContext<TaskManagementDbContext>(options =>
                 {
-                    options.UseInMemoryDatabase($"TestDb_{Guid.NewGuid()}");
+                    options.UseSqlServer($"Server=(localdb)\\mssqllocaldb;Database={_databaseName};Trusted_Connection=true;MultipleActiveResultSets=true");
                 });
 
-                // Build and seed database
+                // Build and create database
                 var sp = services.BuildServiceProvider();
                 using var scope = sp.CreateScope();
                 var context = scope.ServiceProvider.GetRequiredService<TaskManagementDbContext>();
@@ -426,6 +429,14 @@ public abstract class TestBase : IClassFixture<WebApplicationFactory<Program>>
         });
 
         Client = Factory.CreateClient();
+    }
+
+    // Cleanup database after test
+    public void Dispose()
+    {
+        using var scope = Factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<TaskManagementDbContext>();
+        context.Database.EnsureDeleted();
     }
 
     protected async Task<JsonElement> ExecuteGraphQLAsync(string query, string? token = null)
@@ -727,16 +738,20 @@ var project = await context.Projects.FindAsync(projectId);
 project.Should().NotBeNull();
 ```
 
-### ❌ Don't: Reuse InMemory Database
+### ❌ Don't: Reuse Database Across Tests
 
 ```csharp
 // Bad - shared database between tests
 services.AddDbContext<TaskManagementDbContext>(options =>
-    options.UseInMemoryDatabase("SharedTestDb"));
+    options.UseSqlServer("Server=(localdb)\\mssqllocaldb;Database=SharedTestDb"));
 
-// Good - unique database per test
+// Good - unique database per test with cleanup
+private readonly string _databaseName = $"TaskManagementTest_{Guid.NewGuid()}";
 services.AddDbContext<TaskManagementDbContext>(options =>
-    options.UseInMemoryDatabase($"TestDb_{Guid.NewGuid()}"));
+    options.UseSqlServer($"Server=(localdb)\\mssqllocaldb;Database={_databaseName}"));
+
+// Cleanup in Dispose
+context.Database.EnsureDeleted();
 ```
 
 ---
@@ -766,13 +781,15 @@ services.AddDbContext<TaskManagementDbContext>(options =>
 - **Build**: Clean (0 errors, 0 warnings)
 - **Quality**: AAA pattern, FluentAssertions, database verification
 
----
-
-## Notes
-
-- Use **InMemory database** for fast, isolated tests
-- Each test should **create its own data** (no shared state)
+---SQL Server LocalDB** for production-parity tests
+- Each test uses **unique database** (created/deleted per test run)
 - **Verify database persistence** after mutations
+- Test **authorization** at API layer
+- Test **error scenarios** (not found, unauthorized, validation)
+- Use **helper methods** to reduce test boilerplate
+- **Cleanup databases** in Dispose to avoid clutter
+- Tests enforce real **FK constraints** and **unique indexes**
+- LocalDB is **fast enough** for CI/CD pipelinesions
 - Test **authorization** at API layer
 - Test **error scenarios** (not found, unauthorized, validation)
 - Use **helper methods** to reduce test boilerplate
