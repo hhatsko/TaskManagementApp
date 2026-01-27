@@ -38,9 +38,9 @@ Write comprehensive integration tests for GraphQL API and data persistence to en
 
 - **API Layer:**
   - Request/response flow
-  - HTTP status codes
+  - GraphQL Input mapping to DTOs
   - Authorization headers
-  - Error responses
+  - Error responses (from service validation)
 
 ### Out of Scope
 
@@ -77,7 +77,7 @@ From actual measurements:
 - Register_ShouldPersistUser_ToDatabase
 - Register_ShouldHashPassword_BeforeStoring
 - Register_ShouldReturnError_WhenEmailExists
-- Register_ShouldReturnError_WhenValidationFails
+- Register_ShouldReturnError_WhenValidationFails (validation in service layer)
 
 // Login Tests
 - Login_ShouldReturnToken_WhenCredentialsValid
@@ -403,7 +403,7 @@ public abstract class TestBase : IClassFixture<WebApplicationFactory<Program>>
     protected TestBase(WebApplicationFactory<Program> factory)
     {
         _databaseName = $"TaskManagementTest_{Guid.NewGuid()}";
-        
+
         Factory = factory.WithWebHostBuilder(builder =>
         {
             builder.ConfigureServices(services =>
@@ -781,7 +781,8 @@ context.Database.EnsureDeleted();
 - **Build**: Clean (0 errors, 0 warnings)
 - **Quality**: AAA pattern, FluentAssertions, database verification
 
----SQL Server LocalDB** for production-parity tests
+---SQL Server LocalDB\*\* for production-parity tests
+
 - Each test uses **unique database** (created/deleted per test run)
 - **Verify database persistence** after mutations
 - Test **authorization** at API layer
