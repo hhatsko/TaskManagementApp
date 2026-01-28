@@ -91,6 +91,12 @@ public class TaskService : ITaskService
         // Update details (domain logic with validation)
         task.UpdateDetails(dto.Title, dto.Description, dto.Priority, dto.DueDate);
 
+        // Update status if provided (domain logic with workflow validation)
+        if (dto.Status.HasValue)
+        {
+            task.TransitionTo(dto.Status.Value, userRole);
+        }
+
         // Mark as updated
         await _unitOfWork.Tasks.UpdateAsync(task, cancellationToken);
 

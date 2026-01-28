@@ -52,4 +52,9 @@ public class AuthService : IAuthService
 
         return user;
     }
+
+    public async Task<User?> GetUserByIdAsync(int userId, CancellationToken cancellationToken = default)
+    {
+        return await _unitOfWork.Users.GetByIdAsync(userId, cancellationToken);
+    }
 }

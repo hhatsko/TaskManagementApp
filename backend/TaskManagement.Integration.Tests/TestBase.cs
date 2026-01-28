@@ -36,7 +36,7 @@ public class TestBase : IDisposable
 
         var response = await Client.SendAsync(request);
         var content = await response.Content.ReadAsStringAsync();
-        
+
         // Return parsed JSON
         return JsonDocument.Parse(content).RootElement;
     }
@@ -51,7 +51,7 @@ public class TestBase : IDisposable
         {
             return cachedToken;
         }
-        
+
         // Try to register user first
         var registerMutation = $@"
             mutation {{
@@ -102,7 +102,7 @@ public class TestBase : IDisposable
             }}";
 
         response = await ExecuteGraphQLAsync(loginMutation);
-        
+
         if (!response.TryGetProperty("errors", out _) &&
             response.TryGetProperty("data", out var loginData) &&
             loginData.TryGetProperty("login", out var loginResult) &&
@@ -147,7 +147,7 @@ public class TestBase : IDisposable
                     projectId: {projectId}
                     title: ""{title}""
                     description: ""{description}""
-                    priority: MEDIUM
+                    priority: ""MEDIUM""
                 }}) {{
                     id
                 }}
@@ -156,6 +156,16 @@ public class TestBase : IDisposable
         var response = await ExecuteGraphQLAsync(mutation, token);
         return int.Parse(response.GetProperty("data").GetProperty("createTask").GetProperty("id").ToString());
     }
+
+    // Unique identifier helpers for test data isolation
+    protected string UniqueEmail(string prefix = "test")
+        => $"{prefix}_{Guid.NewGuid():N}@test.com";
+
+    protected string UniqueName(string prefix = "Test")
+        => $"{prefix}_{Guid.NewGuid():N}";
+
+    protected string UniqueDescription(string prefix = "Description")
+        => $"{prefix}_{Guid.NewGuid():N}";
 
     public void Dispose()
     {

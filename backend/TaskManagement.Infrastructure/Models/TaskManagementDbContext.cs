@@ -139,7 +139,7 @@ public partial class TaskManagementDbContext : DbContext
                     .HasColumnName("Email")
                     .HasMaxLength(255)
                     .IsRequired();
-                    
+
                 // Create unique index on Email column within owned entity configuration
                 builder.HasIndex(v => v.Value)
                     .IsUnique()

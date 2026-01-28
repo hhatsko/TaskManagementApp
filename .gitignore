@@ -36,6 +36,7 @@ Thumbs.db
 
 # Coverage reports
 coveragereport/
+coverage-report/
 TestResults/
 **/coverage.cobertura.xml
 

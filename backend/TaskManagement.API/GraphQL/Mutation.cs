@@ -213,6 +213,39 @@ public class Mutation
     }
 
     /// <summary>
+    /// Update task status with state transition validation
+    /// </summary>
+    [Authorize]
+    public async Task<TaskResponseDto> UpdateTaskStatus(
+        UpdateTaskStatusInput input,
+        [Service] ITaskService taskService,
+        ClaimsPrincipal claimsPrincipal)
+    {
+        var userId = int.Parse(claimsPrincipal.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "0");
+        var role = claimsPrincipal.FindFirst(ClaimTypes.Role)?.Value;
+
+        // Parse status enum
+        if (!Enum.TryParse<Domain.ValueObjects.TaskStatus>(input.NewStatus, true, out var newStatus))
+        {
+            throw new GraphQLException($"Invalid status value: {input.NewStatus}. Valid values are: ToDo, InProgress, Done, Cancelled");
+        }
+
+        var task = await taskService.GetTaskByIdAsync(input.TaskId, userId, role);
+        if (task == null)
+        {
+            throw new GraphQLException($"Task with ID {input.TaskId} not found or you don't have access to it.");
+        }
+
+        // Create UpdateTaskDto with new status
+        var dto = new UpdateTaskDto(input.TaskId, task.Title, task.Description, (Priority)task.Priority, task.DueDate)
+        {
+            Status = newStatus
+        };
+
+        return await taskService.UpdateTaskAsync(dto, userId, role);
+    }
+
+    /// <summary>
     /// Delete a task
     /// </summary>
     [Authorize]

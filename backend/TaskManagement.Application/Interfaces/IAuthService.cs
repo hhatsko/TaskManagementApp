@@ -17,4 +17,9 @@ public interface IAuthService
     /// Registers a new user.
     /// </summary>
     Task<User> RegisterAsync(RegisterDto dto, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Gets a user by ID.
+    /// </summary>
+    Task<User?> GetUserByIdAsync(int userId, CancellationToken cancellationToken = default);
 }

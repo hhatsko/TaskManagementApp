@@ -21,7 +21,7 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IDisp
             // Remove production DbContext
             var descriptor = services.SingleOrDefault(
                 d => d.ServiceType == typeof(DbContextOptions<TaskManagementDbContext>));
-            
+
             if (descriptor != null)
             {
                 services.Remove(descriptor);

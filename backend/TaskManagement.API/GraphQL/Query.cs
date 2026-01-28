@@ -5,6 +5,7 @@ using HotChocolate.Authorization;
 using System.Security.Claims;
 using TaskManagement.Application.Interfaces;
 using TaskManagement.Application.DTOs.Responses;
+using TaskManagement.Application.Mappings;
 
 namespace TaskManagement.API.GraphQL;
 
@@ -36,6 +37,23 @@ public class Query
         => context.Users.FirstOrDefault(u => u.Id == id);
 
     /// <summary>
+    /// Get current user profile
+    /// </summary>
+    [Authorize]
+    public async Task<UserResponseDto?> Me(
+        [Service] IAuthService authService,
+        ClaimsPrincipal claimsPrincipal)
+    {
+        var userId = int.Parse(claimsPrincipal.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "0");
+        var user = await authService.GetUserByIdAsync(userId);
+
+        if (user == null)
+            return null;
+
+        return user.ToResponseDto();
+    }
+
+    /// <summary>
     /// Get all projects (filtered by owner for regular users, admins see all)
     /// </summary>
     [Authorize]
@@ -46,6 +64,21 @@ public class Query
         var userId = int.Parse(claimsPrincipal.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "0");
 
         return await projectService.GetUserProjectsAsync(userId);
+    }
+
+    /// <summary>
+    /// Get all tasks for a specific project
+    /// </summary>
+    [Authorize]
+    public async Task<IEnumerable<TaskResponseDto>> ProjectTasks(
+        int projectId,
+        [Service] ITaskService taskService,
+        ClaimsPrincipal claimsPrincipal)
+    {
+        var userId = int.Parse(claimsPrincipal.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "0");
+        var userRole = claimsPrincipal.FindFirst(ClaimTypes.Role)?.Value;
+
+        return await taskService.GetTasksByProjectIdAsync(projectId, userId, userRole);
     }
 
     /// <summary>
@@ -60,14 +93,7 @@ public class Query
         var userId = int.Parse(claimsPrincipal.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "0");
         var userRole = claimsPrincipal.FindFirst(ClaimTypes.Role)?.Value;
 
-        try
-        {
-            return await projectService.GetProjectByIdAsync(id, userId, userRole);
-        }
-        catch
-        {
-            return null;
-        }
+        return await projectService.GetProjectByIdAsync(id, userId, userRole);
     }
 
     /// <summary>
@@ -103,14 +129,7 @@ public class Query
         var userId = int.Parse(claimsPrincipal.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "0");
         var userRole = claimsPrincipal.FindFirst(ClaimTypes.Role)?.Value;
 
-        try
-        {
-            return await taskService.GetTaskByIdAsync(id, userId, userRole);
-        }
-        catch
-        {
-            return null;
-        }
+        return await taskService.GetTaskByIdAsync(id, userId, userRole);
     }
 
     /// <summary>

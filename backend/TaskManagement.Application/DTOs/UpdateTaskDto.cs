@@ -11,4 +11,10 @@ public record UpdateTaskDto(
     string? Description,
     Priority Priority,
     DateTime? DueDate
-);
+)
+{
+    /// <summary>
+    /// Optional status update for state transitions
+    /// </summary>
+    public Domain.ValueObjects.TaskStatus? Status { get; init; }
+};
