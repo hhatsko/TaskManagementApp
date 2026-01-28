@@ -1,14 +1,16 @@
 import { useState } from "react";
-import { useQuery, useMutation } from "@apollo/client";
-import { GET_USERS } from "../../graphql/queries";
-import { DELETE_USER } from "../../graphql/mutations";
+import { useQuery } from "@apollo/client";
+import {
+  GetUsersDocument,
+  useDeleteUserMutation,
+} from "../../graphql/generated/graphql";
 import CreateUserModal from "../../components/modals/CreateUserModal";
 import EditUserModal from "../../components/modals/EditUserModal";
 import { useModal } from "../../hooks/useModal";
 
 interface User {
   id: number;
-  email: string;
+  email: { value: string };
   firstName: string;
   lastName: string;
   role: string;
@@ -16,8 +18,8 @@ interface User {
 }
 
 export default function UsersManagementPage() {
-  const { loading, error, data, refetch } = useQuery(GET_USERS);
-  const [deleteUser] = useMutation(DELETE_USER);
+  const { loading, error, data, refetch } = useQuery(GetUsersDocument);
+  const [deleteUser] = useDeleteUserMutation();
 
   const createModal = useModal();
   const editModal = useModal();
@@ -47,8 +49,14 @@ export default function UsersManagementPage() {
   if (loading) return <div className="text-center py-8">Loading users...</div>;
   if (error)
     return (
-      <div className="text-center py-8 text-red-600">
-        Error loading users: {error.message}
+      <div
+        className="text-center py-8 text-red-600 truncate max-w-2xl"
+        title={error.message}
+      >
+        Error loading users:{" "}
+        <span className="truncate inline-block max-w-xs align-bottom">
+          {error.message}
+        </span>
       </div>
     );
 
@@ -97,12 +105,20 @@ export default function UsersManagementPage() {
                   {user.id}
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap">
-                  <div className="text-sm font-medium text-gray-900">
+                  <div
+                    className="text-sm font-medium text-gray-900 truncate max-w-xs inline-block align-bottom"
+                    title={`${user.firstName} ${user.lastName}`}
+                  >
                     {user.firstName} {user.lastName}
                   </div>
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                  {user.email}
+                  <span
+                    className="truncate max-w-[25em] inline-block align-bottom"
+                    title={user.email.value}
+                  >
+                    {user.email.value}
+                  </span>
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap">
                   <span
@@ -112,7 +128,12 @@ export default function UsersManagementPage() {
                         : "bg-green-100 text-green-800"
                     }`}
                   >
-                    {user.role}
+                    <span
+                      className="truncate max-w-[6em] inline-block align-bottom"
+                      title={user.role}
+                    >
+                      {user.role}
+                    </span>
                   </span>
                 </td>
                 <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
@@ -146,7 +167,7 @@ export default function UsersManagementPage() {
 
       {/* Delete Confirmation Dialog */}
       {deleteConfirm && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div className="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center z-50">
           <div className="bg-white p-6 rounded-lg shadow-xl max-w-md">
             <h3 className="text-lg font-semibold mb-4">Confirm Delete</h3>
             <p className="text-gray-600 mb-6">

@@ -1,0 +1,20 @@
+query GetActivityLogs($entityType: String, $entityId: Int) {
+  activityLogs(
+    entityType: $entityType
+    entityId: $entityId
+    order: { createdAt: DESC }
+  ) {
+    id
+    entityType
+    entityId
+    action
+    userId
+    changes
+    createdAt
+    user {
+      id
+      firstName
+      lastName
+    }
+  }
+}

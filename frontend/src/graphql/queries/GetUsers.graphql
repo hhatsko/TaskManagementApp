@@ -1,0 +1,12 @@
+query GetUsers {
+  users {
+    id
+    email {
+      value
+    }
+    firstName
+    lastName
+    role
+    createdAt
+  }
+}

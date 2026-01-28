@@ -56,7 +56,7 @@ npm run dev
 **Expected Results:**
 
 - ✅ Homepage displays with "Task Management System" heading
-- ✅ "Login" and "Register" buttons visible
+- ✅ "Get Started" button visible
 - ✅ No authentication errors
 
 ### Test 1.2: Login Page Access
@@ -69,7 +69,7 @@ npm run dev
 **Expected Results:**
 
 - ✅ Email and password fields visible
-- ✅ "Login" submit button present
+- ✅ "Sign in" submit button present
 - ✅ Link to "Register" page available
 
 ### Test 1.3: Register Page Access
@@ -81,8 +81,8 @@ npm run dev
 
 **Expected Results:**
 
-- ✅ First Name, Last Name, Email, Password, Confirm Password fields visible
-- ✅ "Register" submit button present
+- ✅ First Name, Last Name, Email, Password fields visible
+- ✅ "Create account" submit button present
 - ✅ Link to "Login" page available
 
 ### Test 1.4: Protected Route Redirect
@@ -120,7 +120,7 @@ npm run dev
 
 - ✅ NotFoundPage displays with "404 - Page Not Found" message
 - ✅ "Go Home" button present
-- ✅ "Go to Dashboard" button present
+  Click "Sign in"
 - ✅ No blank page or crash
 
 ---
@@ -136,14 +136,13 @@ npm run dev
    - First Name: "Test"
    - Last Name: "User"
    - Email: "testuser@example.com"
-   - Password: "Test123!"
-   - Confirm Password: "Test123!"
+   - Password: "Test123!" (use show/hide button if needed)
 3. Click "Register"
 
 **Expected Results:**
 
 - ✅ Registration succeeds
-- ✅ Automatically logged in
+  Click "Create account"
 - ✅ Redirected to /dashboard
 - ✅ JWT token stored in localStorage
 - ✅ User sees DashboardLayout with empty projects
@@ -172,18 +171,6 @@ npm run dev
 
 - ✅ Client-side validation prevents submission
 - ✅ Password field shows "minLength: 8" validation
-
-### Test 2.4: Password Mismatch
-
-**Steps:**
-
-1. Enter different values in Password and Confirm Password
-2. Try to submit
-
-**Expected Results:**
-
-- ✅ Validation error shown
-- ✅ Registration prevented
 
 ---
 
@@ -406,10 +393,10 @@ npm run dev
 **Expected Results:**
 
 - ✅ Within each column, tasks sorted:
-  - Critical (red) at top
-  - High (orange)
-  - Medium (yellow)
-  - Low (green) at bottom
+- ✅ Critical (red) at top
+- ✅ High (orange)
+- ✅ Medium (yellow)
+- ✅ Low (green) at bottom
 
 ### Test 5.5: Edit Task
 

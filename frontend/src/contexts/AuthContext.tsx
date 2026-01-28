@@ -1,7 +1,9 @@
 import { createContext, useContext, useState } from "react";
 import type { ReactNode } from "react";
-import { useMutation } from "@apollo/client";
-import { LOGIN, REGISTER } from "../graphql/authMutations";
+import {
+  useLoginMutation,
+  useRegisterMutation,
+} from "../graphql/generated/graphql";
 
 interface User {
   id: number;
@@ -38,20 +40,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return localStorage.getItem("token");
   });
 
-  const [loginMutation] = useMutation(LOGIN);
-  const [registerMutation] = useMutation(REGISTER);
+  const [loginMutation] = useLoginMutation();
+  const [registerMutation] = useRegisterMutation();
 
   const login = async (email: string, password: string) => {
     const { data } = await loginMutation({
-      variables: { email, password },
+      variables: {
+        input: { email, password },
+      },
     });
 
+    if (!data?.login) throw new Error("Login failed");
     const { token, user } = data.login;
 
     setToken(token);
-    setUser(user);
+    const mappedUser: User = {
+      id: user.id,
+      email: user.email.value,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      role: user.role,
+    };
+    setUser(mappedUser);
     localStorage.setItem("token", token);
-    localStorage.setItem("user", JSON.stringify(user));
+    localStorage.setItem("user", JSON.stringify(mappedUser));
   };
 
   const register = async (
@@ -61,15 +73,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     lastName: string,
   ) => {
     const { data } = await registerMutation({
-      variables: { email, password, firstName, lastName },
+      variables: {
+        input: { email, password, firstName, lastName },
+      },
     });
 
+    if (!data?.register) throw new Error("Registration failed");
     const { token, user } = data.register;
 
     setToken(token);
-    setUser(user);
+    const mappedUser: User = {
+      id: user.id,
+      email: user.email.value,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      role: user.role,
+    };
+    setUser(mappedUser);
     localStorage.setItem("token", token);
-    localStorage.setItem("user", JSON.stringify(user));
+    localStorage.setItem("user", JSON.stringify(mappedUser));
   };
 
   const logout = () => {

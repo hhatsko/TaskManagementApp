@@ -1,11 +1,11 @@
-namespace TaskManagement.Domain.Exceptions;
-
-/// <summary>
-/// Thrown when a user attempts to access a project they don't have permission for.
-/// </summary>
-public class UnauthorizedProjectAccessException : DomainException
+namespace TaskManagement.Domain.Exceptions
 {
-    public UnauthorizedProjectAccessException(string message) : base(message)
+    /// <summary>
+    /// Thrown when a user attempts to access a project they don't have permission for.
+    /// </summary>
+    public class UnauthorizedProjectAccessException : DomainException
     {
+        public UnauthorizedProjectAccessException(string message)
+            : base(message) { }
     }
 }

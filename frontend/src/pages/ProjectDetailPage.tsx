@@ -1,13 +1,23 @@
 import { useParams, useNavigate } from "react-router-dom";
-import { useQuery, useMutation } from "@apollo/client";
-import { GET_PROJECT, GET_PROJECTS, GET_TASKS } from "../graphql/queries";
-import { DELETE_PROJECT, UPDATE_TASK, DELETE_TASK } from "../graphql/mutations";
+import { useMutation } from "@apollo/client";
+import { useDeleteProjectMutation } from "../graphql/generated/graphql";
+import {
+  GetTasksDocument,
+  UpdateTaskStatusDocument,
+  DeleteTaskDocument,
+} from "../graphql/generated/graphql";
+import {
+  useGetProjectQuery,
+  GetProjectsDocument,
+} from "../graphql/generated/graphql";
+// Removed legacy mutation imports
 import { useState } from "react";
 import KanbanBoard from "../components/KanbanBoard";
 import EditProjectModal from "../components/modals/EditProjectModal";
 import EditTaskModal from "../components/modals/EditTaskModal";
 import { useModal } from "../hooks/useModal";
 
+import { useQuery } from "@apollo/client";
 interface Task {
   id: number;
   title: string;
@@ -29,35 +39,41 @@ export default function ProjectDetailPage() {
   const editTaskModal = useModal();
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
 
-  const { data, loading, error } = useQuery(GET_PROJECT, {
+  const { data, loading, error } = useGetProjectQuery({
     variables: { id: parseInt(id || "0") },
     skip: !id,
   });
 
-  const { data: tasksData } = useQuery(GET_TASKS, {
+  const { data: tasksData } = useQuery(GetTasksDocument, {
     variables: { projectId: parseInt(id || "0") },
     skip: !id,
   });
 
-  const [updateTask] = useMutation(UPDATE_TASK, {
+  const [updateTaskStatus] = useMutation(UpdateTaskStatusDocument, {
     refetchQueries: [
-      { query: GET_TASKS, variables: { projectId: parseInt(id || "0") } },
+      {
+        query: GetTasksDocument,
+        variables: { projectId: parseInt(id || "0") },
+      },
     ],
   });
 
-  const [deleteProject, { loading: deleting }] = useMutation(DELETE_PROJECT, {
-    refetchQueries: [{ query: GET_PROJECTS }],
+  const [deleteProject, { loading: deleting }] = useDeleteProjectMutation({
+    refetchQueries: [{ query: GetProjectsDocument }],
     onCompleted: () => {
-      navigate("/dashboard/projects");
+      navigate("/dashboard");
     },
     onError: (err) => {
       alert(`Failed to delete project: ${err.message}`);
     },
   });
 
-  const [deleteTask] = useMutation(DELETE_TASK, {
+  const [deleteTask] = useMutation(DeleteTaskDocument, {
     refetchQueries: [
-      { query: GET_TASKS, variables: { projectId: parseInt(id || "0") } },
+      {
+        query: GetTasksDocument,
+        variables: { projectId: parseInt(id || "0") },
+      },
     ],
     onError: (err) => {
       alert(`Failed to delete task: ${err.message}`);
@@ -71,10 +87,12 @@ export default function ProjectDetailPage() {
 
   const handleStatusChange = async (taskId: number, newStatus: string) => {
     try {
-      await updateTask({
+      await updateTaskStatus({
         variables: {
-          id: taskId,
-          status: newStatus,
+          input: {
+            taskId,
+            newStatus,
+          },
         },
       });
     } catch (err) {
@@ -134,20 +152,31 @@ export default function ProjectDetailPage() {
       {/* Project Header */}
       <div className="bg-white rounded-lg shadow-sm p-6">
         <div className="flex items-start justify-between">
-          <div className="flex-1">
-            <div className="flex items-center gap-3 mb-2">
-              <h1 className="text-2xl font-bold text-gray-900">
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-3 mb-2 min-w-0">
+              <h1
+                className="text-2xl font-bold text-gray-900 truncate max-w-xs sm:max-w-md md:max-w-lg lg:max-w-2xl xl:max-w-4xl"
+                title={project.name}
+              >
                 {project.name}
               </h1>
-              <span className="px-2 py-1 text-xs font-medium bg-blue-100 text-blue-800 rounded">
-                {project.tasks?.length || 0} tasks
+              <span
+                className="px-2 py-1 text-xs font-medium bg-blue-100 text-blue-800 rounded truncate max-w-[120px]"
+                title={`${tasks.length || 0} tasks`}
+              >
+                {tasks.length || 0} tasks
               </span>
             </div>
             {project.description && (
-              <p className="text-gray-600 mb-4">{project.description}</p>
+              <p
+                className="text-gray-600 mb-4 line-clamp-2 max-w-2xl"
+                title={project.description}
+              >
+                {project.description}
+              </p>
             )}
             <div className="flex items-center gap-4 text-sm text-gray-500">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 min-w-0">
                 <svg
                   className="w-4 h-4"
                   fill="none"
@@ -161,11 +190,15 @@ export default function ProjectDetailPage() {
                     d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
                   />
                 </svg>
-                <span>
-                  Owner: {project.owner?.firstName} {project.owner?.lastName}
+                <span
+                  className="truncate max-w-xs"
+                  title={`Owner: ${project.owner.firstName} ${project.owner.lastName} (ID: ${project.owner.id})`}
+                >
+                  Owner: {project.owner.firstName} {project.owner.lastName} (ID:{" "}
+                  {project.owner.id})
                 </span>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 min-w-0">
                 <svg
                   className="w-4 h-4"
                   fill="none"
@@ -179,7 +212,10 @@ export default function ProjectDetailPage() {
                     d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"
                   />
                 </svg>
-                <span>
+                <span
+                  className="truncate max-w-xs"
+                  title={`Created: ${new Date(project.createdAt).toLocaleDateString()}`}
+                >
                   Created: {new Date(project.createdAt).toLocaleDateString()}
                 </span>
               </div>
@@ -197,7 +233,7 @@ export default function ProjectDetailPage() {
               onClick={() => setShowDeleteConfirm(true)}
               className="px-4 py-2 text-sm font-medium text-red-600 bg-red-50 rounded-md hover:bg-red-100"
             >
-              Delete
+              Delete Project
             </button>
           </div>
         </div>
@@ -220,7 +256,11 @@ export default function ProjectDetailPage() {
       <EditProjectModal
         isOpen={isEditModalOpen}
         onClose={() => setIsEditModalOpen(false)}
-        project={project}
+        project={{
+          id: project.id,
+          name: project.name,
+          description: project.description ?? undefined,
+        }}
       />
 
       {/* Edit Task Modal */}
@@ -239,9 +279,16 @@ export default function ProjectDetailPage() {
             <h3 className="text-lg font-bold text-gray-900 mb-2">
               Delete Project
             </h3>
-            <p className="text-gray-600 mb-6">
-              Are you sure you want to delete "{project.name}"? This will also
-              delete all associated tasks. This action cannot be undone.
+            <p className="text-gray-600 mb-6 max-w-2xl">
+              Are you sure you want to delete{" "}
+              <span
+                className="truncate inline-block align-bottom max-w-[10em]"
+                title={project.name}
+              >
+                "{project.name}"
+              </span>
+              ? This will also delete all associated tasks. This action cannot
+              be undone.
             </p>
             <div className="flex items-center justify-end gap-3">
               <button

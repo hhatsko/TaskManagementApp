@@ -149,6 +149,7 @@ export default function LoginPage() {
             <p>Demo credentials:</p>
             <p>Admin: admin@taskapp.com / Admin123!</p>
             <p>User: john.doe@example.com / User123!</p>
+            <p>User: jane.smith@example.com / User123!</p>
           </div>
         </form>
       </div>

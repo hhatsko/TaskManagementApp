@@ -1,0 +1,9 @@
+query GetComments($taskId: Int) {
+  comments(taskId: $taskId) {
+    id
+    taskId
+    userId
+    content
+    createdAt
+  }
+}

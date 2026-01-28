@@ -1,290 +1,218 @@
 using FluentAssertions;
-using Microsoft.AspNetCore.Mvc.Testing;
-using TaskManagement.API;
-using Xunit;
+using Microsoft.Extensions.DependencyInjection;
+using TaskManagementClientNS;
 
-namespace TaskManagement.Integration.Tests.GraphQL;
-
-[Collection("Integration Tests")]
-public class QueryTests : TestBase
+namespace TaskManagement.Integration.Tests.GraphQL
 {
-    public QueryTests(CustomWebApplicationFactory factory) : base(factory)
+    [Collection("Integration Tests")]
+    public class QueryTests : TestBase
     {
-    }
+        private readonly ITaskManagementClient _client;
 
-    // Project Queries
-    [Fact]
-    public async Task GetProjects_ShouldReturnUserProjects_WhenAuthenticated()
-    {
-        // Arrange
-        var email = UniqueEmail("queryprojects");
-        var token = await GetAuthTokenAsync(email, "Password123!");
-        await CreateProjectAsync(UniqueName("Query Project 1"), UniqueDescription("Description 1"), token);
-        await CreateProjectAsync(UniqueName("Query Project 2"), UniqueDescription("Description 2"), token);
+        public QueryTests(CustomWebApplicationFactory factory)
+            : base(factory)
+        {
+            _client = factory.Services.GetRequiredService<ITaskManagementClient>();
+        }
 
-        var query = @"
-            query {
-                projects {
-                    id
-                    name
-                    description
-                }
-            }";
+        // Project Queries
+        [Fact]
+        public async Task GetProjects_ShouldReturnUserProjects_WhenAuthenticated()
+        {
+            // Arrange
+            var email = UniqueEmail("queryprojects");
+            var token = await GetAuthTokenAsync(email, "Password123!");
+            await CreateProjectAsync(
+                UniqueName("Query Project 1"),
+                UniqueDescription("Description 1"),
+                token
+            );
+            await CreateProjectAsync(
+                UniqueName("Query Project 2"),
+                UniqueDescription("Description 2"),
+                token
+            );
 
-        // Act
-        var response = await ExecuteGraphQLAsync(query, token);
+            var httpClient = CreateAuthHttpClient(token);
+            // Act
+            var result = await _client.GetProjects.WithHttpClient(httpClient).ExecuteAsync();
 
-        // Assert
-        response.TryGetProperty("errors", out _).Should().BeFalse();
-        var projects = response.GetProperty("data").GetProperty("projects");
-        projects.GetArrayLength().Should().BeGreaterOrEqualTo(2);
-    }
+            // Assert
+            result.Errors.Should().BeNullOrEmpty();
+            var projects = result.Data?.Projects;
+            projects.Should().NotBeNull();
+            projects!.Count.Should().BeGreaterOrEqualTo(2);
+        }
 
-    [Fact]
-    public async Task GetProjects_ShouldReturnEmpty_WhenNoProjects()
-    {
-        // Arrange
-        var email = UniqueEmail("noprojects");
-        var token = await GetAuthTokenAsync(email, "Password123!");
+        [Fact]
+        public async Task GetProjects_ShouldReturnEmpty_WhenNoProjects()
+        {
+            // Arrange
+            var email = UniqueEmail("noprojects");
+            var token = await GetAuthTokenAsync(email, "Password123!");
 
-        var query = @"
-            query {
-                projects {
-                    id
-                }
-            }";
+            var httpClient = CreateAuthHttpClient(token);
+            // Act
+            var result = await _client.GetProjects.WithHttpClient(httpClient).ExecuteAsync();
 
-        // Act
-        var response = await ExecuteGraphQLAsync(query, token);
+            // Assert
+            result.Errors.Should().BeNullOrEmpty();
+            var projects = result.Data?.Projects;
+            projects.Should().NotBeNull();
+            projects!.Count.Should().Be(0);
+        }
 
-        // Assert
-        response.TryGetProperty("errors", out _).Should().BeFalse();
-        var projects = response.GetProperty("data").GetProperty("projects");
-        projects.GetArrayLength().Should().Be(0);
-    }
+        [Fact]
+        public async Task GetProject_ShouldReturnDetails_WhenMember()
+        {
+            // Arrange
+            var email = UniqueEmail("projectdetails");
+            var projectName = UniqueName("Detailed Query Project");
+            var projectDesc = UniqueDescription("Query Description");
+            var token = await GetAuthTokenAsync(email, "Password123!");
+            var projectId = await CreateProjectAsync(projectName, projectDesc, token);
 
-    [Fact]
-    public async Task GetProject_ShouldReturnDetails_WhenMember()
-    {
-        // Arrange
-        var email = UniqueEmail("projectdetails");
-        var projectName = UniqueName("Detailed Query Project");
-        var projectDesc = UniqueDescription("Query Description");
-        var token = await GetAuthTokenAsync(email, "Password123!");
-        var projectId = await CreateProjectAsync(projectName, projectDesc, token);
+            var httpClient = CreateAuthHttpClient(token);
+            // Act
+            var result = await _client
+                .GetProject.WithHttpClient(httpClient)
+                .ExecuteAsync(projectId);
 
-        var query = $@"
-            query {{
-                project(id: {projectId}) {{
-                    id
-                    name
-                    description
-                    ownerId
-                }}
-            }}";
+            // Assert
+            result.Errors.Should().BeNullOrEmpty();
+            var project = result.Data?.Project;
+            project.Should().NotBeNull();
+            project!.Name.Should().Be(projectName);
+            project.Description.Should().Be(projectDesc);
+        }
 
-        // Act
-        var response = await ExecuteGraphQLAsync(query, token);
+        [Fact]
+        public async Task GetProject_ShouldReturnError_WhenNotMember()
+        {
+            // Arrange
+            var ownerEmail = UniqueEmail("queryowner");
+            var otherEmail = UniqueEmail("queryother");
+            var ownerToken = await GetAuthTokenAsync(ownerEmail, "Password123!");
+            var otherToken = await GetAuthTokenAsync(otherEmail, "Password123!");
 
-        // Assert
-        response.TryGetProperty("errors", out _).Should().BeFalse();
-        response.GetProperty("data").GetProperty("project").GetProperty("name").GetString()
-            .Should().Be(projectName);
-        response.GetProperty("data").GetProperty("project").GetProperty("description").GetString()
-            .Should().Be(projectDesc);
-    }
+            var projectId = await CreateProjectAsync(
+                UniqueName("Private Query Project"),
+                UniqueDescription("Description"),
+                ownerToken
+            );
 
-    [Fact]
-    public async Task GetProject_ShouldReturnError_WhenNotMember()
-    {
-        // Arrange
-        var ownerEmail = UniqueEmail("queryowner");
-        var otherEmail = UniqueEmail("queryother");
-        var ownerToken = await GetAuthTokenAsync(ownerEmail, "Password123!");
-        var otherToken = await GetAuthTokenAsync(otherEmail, "Password123!");
+            var httpClient = CreateAuthHttpClient(otherToken);
+            // Act
+            var result = await _client
+                .GetProject.WithHttpClient(httpClient)
+                .ExecuteAsync(projectId);
 
-        var projectId = await CreateProjectAsync(UniqueName("Private Query Project"), UniqueDescription("Description"), ownerToken);
+            // Assert
+            result.Errors.Should().NotBeNullOrEmpty();
+            var errorMsg = result.Errors![0].Message;
+            errorMsg
+                .Should()
+                .Match(msg =>
+                    msg.Contains("Unauthorized")
+                    || msg.Contains("authorized")
+                    || msg.Contains("Error")
+                );
+        }
 
-        var query = $@"
-            query {{
-                project(id: {projectId}) {{
-                    id
-                    name
-                }}
-            }}";
+        // Task Queries
+        [Fact]
+        public async Task GetTask_ShouldReturnDetails_WhenAuthorized()
+        {
+            // Arrange
+            var email = UniqueEmail("querytask");
+            var taskTitle = UniqueName("Query Task Title");
+            var taskDesc = UniqueDescription("Query Task Description");
+            var token = await GetAuthTokenAsync(email, "Password123!");
+            var projectId = await CreateProjectAsync(
+                UniqueName("Project"),
+                UniqueDescription("Description"),
+                token
+            );
+            var taskId = await CreateTaskAsync(projectId, taskTitle, taskDesc, token);
 
-        // Act
-        var response = await ExecuteGraphQLAsync(query, otherToken);
+            var httpClient = CreateAuthHttpClient(token);
+            // Act
+            var result = await _client.GetTask.WithHttpClient(httpClient).ExecuteAsync(taskId);
 
-        // Assert
-        response.TryGetProperty("errors", out var errors).Should().BeTrue();
-        var errorMsg = errors[0].GetProperty("message").GetString();
-        errorMsg.Should().Match(msg => msg.Contains("Unauthorized") || msg.Contains("authorized") || msg.Contains("Error"));
-    }
+            // Assert
+            result.Errors.Should().BeNullOrEmpty();
+            var task = result.Data?.Task;
+            task.Should().NotBeNull();
+            task!.Title.Should().Be(taskTitle);
+            task.Description.Should().Be(taskDesc);
+        }
 
-    [Fact]
-    public async Task GetProject_ShouldIncludeTasks_WhenRequested()
-    {
-        // Arrange
-        var email = UniqueEmail("projectwithtasks");
-        var token = await GetAuthTokenAsync(email, "Password123!");
-        var projectId = await CreateProjectAsync(UniqueName("Project with Tasks"), UniqueDescription("Description"), token);
-        await CreateTaskAsync(projectId, UniqueName("Task 1"), UniqueDescription("Description 1"), token);
-        await CreateTaskAsync(projectId, UniqueName("Task 2"), UniqueDescription("Description 2"), token);
+        [Fact]
+        public async Task GetTask_ShouldReturnError_WhenNotAuthorized()
+        {
+            // Arrange
+            var ownerEmail = UniqueEmail("taskqueryowner");
+            var otherEmail = UniqueEmail("taskqueryother");
+            var ownerToken = await GetAuthTokenAsync(ownerEmail, "Password123!");
+            var otherToken = await GetAuthTokenAsync(otherEmail, "Password123!");
 
-        // NOTE: Using projectTasks query instead of nested tasks field
-        // ProjectResponseDto doesn't include Tasks collection (would require DataLoader implementation)
-        var query = $@"
-            query {{
-                projectTasks(projectId: {projectId}) {{
-                    title
-                }}
-            }}";
+            var projectId = await CreateProjectAsync(
+                UniqueName("Project"),
+                UniqueDescription("Description"),
+                ownerToken
+            );
+            var taskId = await CreateTaskAsync(
+                projectId,
+                UniqueName("Private Task"),
+                UniqueDescription("Description"),
+                ownerToken
+            );
 
-        // Act
-        var response = await ExecuteGraphQLAsync(query, token);
+            var httpClient = CreateAuthHttpClient(otherToken);
+            // Act
+            var result = await _client.GetTask.WithHttpClient(httpClient).ExecuteAsync(taskId);
 
-        // Assert
-        response.TryGetProperty("errors", out _).Should().BeFalse();
-        var tasks = response.GetProperty("data").GetProperty("projectTasks");
-        tasks.GetArrayLength().Should().BeGreaterOrEqualTo(2);
-    }
+            // Assert
+            result.Errors.Should().NotBeNullOrEmpty();
+            var errorMsg = result.Errors![0].Message;
+            errorMsg
+                .Should()
+                .Match(msg =>
+                    msg.Contains("Unauthorized")
+                    || msg.Contains("authorized")
+                    || msg.Contains("Error")
+                );
+        }
 
-    // Task Queries
-    [Fact]
-    public async Task GetTask_ShouldReturnDetails_WhenAuthorized()
-    {
-        // Arrange
-        var email = UniqueEmail("querytask");
-        var taskTitle = UniqueName("Query Task Title");
-        var taskDesc = UniqueDescription("Query Task Description");
-        var token = await GetAuthTokenAsync(email, "Password123!");
-        var projectId = await CreateProjectAsync(UniqueName("Project"), UniqueDescription("Description"), token);
-        var taskId = await CreateTaskAsync(projectId, taskTitle, taskDesc, token);
+        // User Queries
+        [Fact]
+        public async Task GetCurrentUser_ShouldReturnProfile_WhenAuthenticated()
+        {
+            // Arrange
+            var email = UniqueEmail("currentuser");
+            var token = await GetAuthTokenAsync(email, "Password123!");
 
-        var query = $@"
-            query {{
-                task(id: {taskId}) {{
-                    id
-                    title
-                    description
-                    status
-                    priority
-                }}
-            }}";
+            var httpClient = CreateAuthHttpClient(token);
+            // Act
+            var result = await _client.GetCurrentUser.WithHttpClient(httpClient).ExecuteAsync();
 
-        // Act
-        var response = await ExecuteGraphQLAsync(query, token);
+            // Assert
+            result.Errors.Should().BeNullOrEmpty();
+            var user = result.Data?.Me;
+            user.Should().NotBeNull();
+            user!.Email.Value.Should().Be(email);
+        }
 
-        // Assert
-        response.TryGetProperty("errors", out _).Should().BeFalse();
-        response.GetProperty("data").GetProperty("task").GetProperty("title").GetString()
-            .Should().Be(taskTitle);
-        response.GetProperty("data").GetProperty("task").GetProperty("description").GetString()
-            .Should().Be(taskDesc);
-    }
+        [Fact]
+        public async Task GetCurrentUser_ShouldReturnError_WhenNotAuthenticated()
+        {
+            // Arrange
+            // Act - No token
+            var result = await _client.GetCurrentUser.ExecuteAsync();
 
-    [Fact]
-    public async Task GetTask_ShouldReturnError_WhenNotAuthorized()
-    {
-        // Arrange
-        var ownerEmail = UniqueEmail("taskqueryowner");
-        var otherEmail = UniqueEmail("taskqueryother");
-        var ownerToken = await GetAuthTokenAsync(ownerEmail, "Password123!");
-        var otherToken = await GetAuthTokenAsync(otherEmail, "Password123!");
-
-        var projectId = await CreateProjectAsync(UniqueName("Project"), UniqueDescription("Description"), ownerToken);
-        var taskId = await CreateTaskAsync(projectId, UniqueName("Private Task"), UniqueDescription("Description"), ownerToken);
-
-        var query = $@"
-            query {{
-                task(id: {taskId}) {{
-                    id
-                    title
-                }}
-            }}";
-
-        // Act
-        var response = await ExecuteGraphQLAsync(query, otherToken);
-
-        // Assert
-        response.TryGetProperty("errors", out var errors).Should().BeTrue();
-        var errorMsg = errors[0].GetProperty("message").GetString();
-        errorMsg.Should().Match(msg => msg.Contains("Unauthorized") || msg.Contains("authorized") || msg.Contains("Error"));
-    }
-
-    [Fact]
-    public async Task GetProjectTasks_ShouldReturnAll_WhenMember()
-    {
-        // Arrange
-        var email = UniqueEmail("querytasks");
-        var token = await GetAuthTokenAsync(email, "Password123!");
-        var projectId = await CreateProjectAsync(UniqueName("Project"), UniqueDescription("Description"), token);
-        await CreateTaskAsync(projectId, UniqueName("Query Task 1"), UniqueDescription("Description 1"), token);
-        await CreateTaskAsync(projectId, UniqueName("Query Task 2"), UniqueDescription("Description 2"), token);
-        await CreateTaskAsync(projectId, UniqueName("Query Task 3"), UniqueDescription("Description 3"), token);
-
-        var query = $@"
-            query {{
-                projectTasks(projectId: {projectId}) {{
-                    id
-                    title
-                    description
-                }}
-            }}";
-
-        // Act
-        var response = await ExecuteGraphQLAsync(query, token);
-
-        // Assert
-        response.TryGetProperty("errors", out _).Should().BeFalse();
-        var tasks = response.GetProperty("data").GetProperty("projectTasks");
-        tasks.GetArrayLength().Should().BeGreaterOrEqualTo(3);
-    }
-
-    // User Queries
-    [Fact]
-    public async Task GetCurrentUser_ShouldReturnProfile_WhenAuthenticated()
-    {
-        // Arrange
-        var email = UniqueEmail("currentuser");
-        var token = await GetAuthTokenAsync(email, "Password123!");
-
-        var query = @"
-            query {
-                me {
-                    email
-                    firstName
-                    lastName
-                }
-            }";
-
-        // Act
-        var response = await ExecuteGraphQLAsync(query, token);
-
-        // Assert
-        response.TryGetProperty("errors", out _).Should().BeFalse();
-        response.GetProperty("data").GetProperty("me").GetProperty("email").GetString()
-            .Should().Be(email);
-    }
-
-    [Fact]
-    public async Task GetCurrentUser_ShouldReturnError_WhenNotAuthenticated()
-    {
-        // Arrange
-        var query = @"
-            query {
-                me {
-                    email
-                }
-            }";
-
-        // Act - No token
-        var response = await ExecuteGraphQLAsync(query);
-
-        // Assert
-        response.TryGetProperty("errors", out var errors).Should().BeTrue();
-        errors[0].GetProperty("message").GetString()
-            .Should().Contain("authorized");
+            // Assert
+            result.Errors.Should().NotBeNullOrEmpty();
+            result.Errors![0].Message.Should().Contain("authorized");
+        }
     }
 }

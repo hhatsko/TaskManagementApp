@@ -39,12 +39,6 @@ export default function DashboardLayout() {
             >
               <span>My Tasks</span>
             </Link>
-            <Link
-              to="/dashboard/activity"
-              className="flex items-center px-6 py-3 text-gray-700 hover:bg-gray-100"
-            >
-              <span>Activity</span>
-            </Link>
             {user?.role === "Admin" && (
               <Link
                 to="/admin"

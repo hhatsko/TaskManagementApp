@@ -1,7 +1,10 @@
 import { useState } from "react";
-import { useMutation, useQuery } from "@apollo/client";
-import { CREATE_TASK } from "../../graphql/mutations";
-import { GET_TASKS, GET_PROJECTS } from "../../graphql/queries";
+import { useMutation } from "@apollo/client";
+import {
+  CreateTaskDocument,
+  GetTasksDocument,
+} from "../../graphql/generated/graphql";
+import { useGetProjectsQuery } from "../../graphql/generated/graphql";
 
 interface CreateTaskModalProps {
   isOpen: boolean;
@@ -20,20 +23,18 @@ export default function CreateTaskModal({
     defaultProjectId?.toString() || "",
   );
   const [priority, setPriority] = useState("Medium");
-  const [status, setStatus] = useState("Todo");
   const [error, setError] = useState("");
 
-  const { data: projectsData } = useQuery(GET_PROJECTS);
+  const { data: projectsData } = useGetProjectsQuery();
   const projects = projectsData?.projects || [];
 
-  const [createTask, { loading }] = useMutation(CREATE_TASK, {
-    refetchQueries: [{ query: GET_TASKS }],
+  const [createTask, { loading }] = useMutation(CreateTaskDocument, {
+    refetchQueries: [{ query: GetTasksDocument }],
     onCompleted: () => {
       setTitle("");
       setDescription("");
       setProjectId(defaultProjectId?.toString() || "");
       setPriority("Medium");
-      setStatus("Todo");
       setError("");
       onClose();
     },
@@ -58,11 +59,12 @@ export default function CreateTaskModal({
 
     await createTask({
       variables: {
-        title: title.trim(),
-        description: description.trim() || null,
-        projectId: parseInt(projectId),
-        priority,
-        status,
+        input: {
+          projectId: parseInt(projectId),
+          title: title.trim(),
+          description: description.trim() || null,
+          priority,
+        },
       },
     });
   };
@@ -72,7 +74,6 @@ export default function CreateTaskModal({
     setDescription("");
     setProjectId(defaultProjectId?.toString() || "");
     setPriority("Medium");
-    setStatus("Todo");
     setError("");
     onClose();
   };
@@ -123,7 +124,7 @@ export default function CreateTaskModal({
                 id="title"
                 type="text"
                 required
-                maxLength={255}
+                maxLength={200}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
@@ -166,7 +167,7 @@ export default function CreateTaskModal({
               >
                 <option value="">Select a project</option>
                 {projects.map((project: { id: number; name: string }) => (
-                  <option key={project.id} value={project.id}>
+                  <option key={project.id} value={project.id} title={project.name}>
                     {project.name}
                   </option>
                 ))}
@@ -190,25 +191,6 @@ export default function CreateTaskModal({
                 <option value="Medium">Medium</option>
                 <option value="High">High</option>
                 <option value="Critical">Critical</option>
-              </select>
-            </div>
-
-            <div>
-              <label
-                htmlFor="status"
-                className="block text-sm font-medium text-gray-700 mb-1"
-              >
-                Status
-              </label>
-              <select
-                id="status"
-                value={status}
-                onChange={(e) => setStatus(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              >
-                <option value="Todo">Todo</option>
-                <option value="InProgress">In Progress</option>
-                <option value="Done">Done</option>
               </select>
             </div>
           </div>

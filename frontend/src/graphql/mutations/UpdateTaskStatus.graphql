@@ -1,0 +1,8 @@
+mutation UpdateTaskStatus($input: UpdateTaskStatusInput!) {
+  updateTaskStatus(input: $input) {
+    id
+    title
+    status
+    createdAt
+  }
+}

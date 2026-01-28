@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@apollo/client";
-import { GET_ACTIVITY_LOGS } from "../../graphql/queries";
+import { GetActivityLogsDocument } from "../../graphql/generated/graphql";
 
 interface ActivityLog {
   id: number;
@@ -10,19 +10,13 @@ interface ActivityLog {
   userId: number | null;
   changes: string | null;
   createdAt: string;
-  user: {
-    id: number;
-    firstName: string;
-    lastName: string;
-    email: string;
-  } | null;
 }
 
 export default function ActivityLogsPage() {
   const [selectedType, setSelectedType] = useState<string>("");
   const [expandedIds, setExpandedIds] = useState<Set<number>>(new Set());
 
-  const { data, loading, error, refetch } = useQuery(GET_ACTIVITY_LOGS, {
+  const { data, loading, error, refetch } = useQuery(GetActivityLogsDocument, {
     variables: { entityType: selectedType || null },
     pollInterval: 30000, // Refresh every 30 seconds
   });
@@ -105,159 +99,105 @@ export default function ActivityLogsPage() {
   };
 
   if (loading)
-    return <div style={{ padding: "20px" }}>Loading activity logs...</div>;
+    return <div className="text-center py-8">Loading activity logs...</div>;
   if (error)
     return (
-      <div style={{ padding: "20px", color: "#ef4444" }}>
-        Error: {error.message}
+      <div
+        className="text-center py-8 text-red-600 truncate max-w-2xl"
+        title={error.message}
+      >
+        Error:{" "}
+        <span className="truncate inline-block max-w-xs align-bottom">
+          {error.message}
+        </span>
       </div>
     );
 
   const logs: ActivityLog[] = data?.activityLogs || [];
 
   return (
-    <div style={{ padding: "24px", maxWidth: "1200px", margin: "0 auto" }}>
-      <div style={{ marginBottom: "24px" }}>
-        <h1
-          style={{
-            fontSize: "28px",
-            fontWeight: "bold",
-            marginBottom: "8px",
-            color: "#f3f4f6",
-          }}
-        >
-          Activity Log
-        </h1>
-        <p style={{ color: "#9ca3af" }}>
-          System audit trail and activity history
-        </p>
+    <div className="max-w-5xl mx-auto px-4 py-8">
+      <div className="mb-6">
+        <h1 className="text-3xl font-bold text-gray-800 mb-1">Activity Log</h1>
+        <p className="text-gray-500">System audit trail and activity history</p>
       </div>
 
       {/* Filter */}
-      <div style={{ marginBottom: "24px" }}>
-        <label
-          style={{
-            display: "block",
-            marginBottom: "8px",
-            color: "#d1d5db",
-            fontWeight: "500",
-          }}
-        >
+      <div className="mb-6">
+        <label className="block mb-2 text-gray-700 font-medium">
           Filter by Type:
         </label>
         <select
           value={selectedType}
           onChange={(e) => handleFilterChange(e.target.value)}
-          style={{
-            padding: "8px 12px",
-            borderRadius: "6px",
-            border: "1px solid #4b5563",
-            backgroundColor: "#1f2937",
-            color: "#f3f4f6",
-            fontSize: "14px",
-            cursor: "pointer",
-            minWidth: "200px",
-          }}
+          className="px-3 py-2 rounded border border-gray-400 bg-white text-gray-800 text-sm min-w-[200px] max-w-[200px] truncate"
         >
           <option value="">All Types</option>
           <option value="Project">Projects</option>
           <option value="Task">Tasks</option>
-          <option value="Comment">Comments</option>
           <option value="User">Users</option>
         </select>
       </div>
 
       {/* Activity Timeline */}
-      <div
-        style={{
-          backgroundColor: "#1f2937",
-          borderRadius: "8px",
-          padding: "16px",
-        }}
-      >
+      <div className="bg-gray-50 rounded-lg p-4">
         {logs.length === 0 ? (
-          <div
-            style={{ textAlign: "center", padding: "40px", color: "#9ca3af" }}
-          >
+          <div className="text-center py-10 text-gray-400">
             No activity logs found
           </div>
         ) : (
-          <div
-            style={{ display: "flex", flexDirection: "column", gap: "12px" }}
-          >
+          <div className="flex flex-col gap-3">
             {logs.map((log) => (
               <div
                 key={log.id}
-                style={{
-                  backgroundColor: "#111827",
-                  borderRadius: "8px",
-                  padding: "16px",
-                  borderLeft: `4px solid ${getActionColor(log.action)}`,
-                }}
+                className="bg-white rounded-lg p-4 border-l-4"
+                style={{ borderLeftColor: getActionColor(log.action) }}
               >
                 {/* Header */}
-                <div
-                  style={{ display: "flex", alignItems: "start", gap: "12px" }}
-                >
-                  <span style={{ fontSize: "20px" }}>
-                    {getActionIcon(log.action)}
-                  </span>
-                  <div style={{ flex: 1 }}>
-                    <div
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: "8px",
-                        flexWrap: "wrap",
-                      }}
-                    >
-                      <span style={{ color: "#f3f4f6", fontWeight: "500" }}>
-                        {log.user
-                          ? `${log.user.firstName} ${log.user.lastName}`
-                          : "System"}
+                <div className="flex items-start gap-3">
+                  <span className="text-xl">{getActionIcon(log.action)}</span>
+                  <div className="flex-1">
+                    <div className="flex items-center gap-2 flex-wrap max-w-xl truncate">
+                      <span
+                        className="text-gray-900 font-medium max-w-[21rem] truncate inline-block align-bottom"
+                        title={log.userId ? `User ${log.userId}` : "System"}
+                      >
+                        {log.userId ? `User ${log.userId}` : "System"}
                       </span>
-                      <span style={{ color: "#9ca3af" }}>
+                      <span
+                        className="text-gray-500 max-w-[16rem] truncate inline-block align-bottom"
+                        title={log.action.toLowerCase()}
+                      >
                         {log.action.toLowerCase()}
                       </span>
-                      <span style={{ color: "#a78bfa", fontWeight: "500" }}>
+                      <span
+                        className="text-purple-500 font-medium max-w-[18rem] truncate inline-block align-bottom"
+                        title={log.entityType}
+                      >
                         {log.entityType}
                       </span>
-                      <span style={{ color: "#9ca3af" }}>#{log.entityId}</span>
+                      <span
+                        className="text-gray-400 max-w-[16rem] truncate inline-block align-bottom"
+                        title={`#${log.entityId}`}
+                      >
+                        #{log.entityId}
+                      </span>
                     </div>
                     <div
-                      style={{
-                        color: "#6b7280",
-                        fontSize: "13px",
-                        marginTop: "4px",
-                      }}
+                      className="text-xs text-gray-400 mt-1 max-w-[12.5rem] truncate"
+                      title={formatTimeAgo(log.createdAt)}
                     >
                       {formatTimeAgo(log.createdAt)}
-                      {log.user && (
-                        <span style={{ marginLeft: "12px", color: "#4b5563" }}>
-                          ({log.user.email})
-                        </span>
-                      )}
                     </div>
                   </div>
                 </div>
 
                 {/* Details Toggle */}
                 {log.changes && (
-                  <div style={{ marginTop: "12px" }}>
+                  <div className="mt-3">
                     <button
                       onClick={() => toggleExpand(log.id)}
-                      style={{
-                        backgroundColor: "#374151",
-                        color: "#d1d5db",
-                        border: "none",
-                        padding: "6px 12px",
-                        borderRadius: "4px",
-                        fontSize: "13px",
-                        cursor: "pointer",
-                        display: "flex",
-                        alignItems: "center",
-                        gap: "6px",
-                      }}
+                      className="bg-gray-100 text-gray-700 px-3 py-1 rounded text-xs font-medium flex items-center gap-1 hover:bg-gray-200"
                     >
                       {expandedIds.has(log.id) ? "▼" : "▶"} View Details
                     </button>
@@ -271,19 +211,7 @@ export default function ActivityLogsPage() {
       </div>
 
       {/* Stats */}
-      <div
-        style={{
-          marginTop: "24px",
-          padding: "16px",
-          backgroundColor: "#1f2937",
-          borderRadius: "8px",
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          fontSize: "14px",
-          color: "#9ca3af",
-        }}
-      >
+      <div className="mt-6 p-4 bg-gray-50 rounded-lg flex justify-between items-center text-sm text-gray-500">
         <span>Total Logs: {logs.length}</span>
         <span>Auto-refreshes every 30 seconds</span>
       </div>

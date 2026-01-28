@@ -1,11 +1,10 @@
 import { useState } from "react";
-import { useMutation } from "@apollo/client";
-import { UPDATE_USER } from "../../graphql/mutations";
+import { useUpdateUserMutation } from "../../graphql/generated/graphql";
 import { useAuth } from "../../contexts/AuthContext";
 
 interface User {
   id: number;
-  email: string;
+  email: { value: string };
   firstName: string;
   lastName: string;
   role: string;
@@ -28,13 +27,13 @@ export default function EditUserModal({
   const [formData, setFormData] = useState({
     firstName: user.firstName,
     lastName: user.lastName,
-    email: user.email,
+    email: user.email.value,
     role: user.role,
     password: "",
     confirmPassword: "",
   });
 
-  const [updateUser, { loading }] = useMutation(UPDATE_USER);
+  const [updateUser, { loading }] = useUpdateUserMutation();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -48,27 +47,18 @@ export default function EditUserModal({
     }
 
     try {
-      const variables: {
-        id: number;
-        email: string;
-        firstName: string;
-        lastName: string;
-        role: string;
-        password?: string;
-      } = {
-        id: user.id,
-        email: formData.email,
-        firstName: formData.firstName,
-        lastName: formData.lastName,
-        role: formData.role,
-      };
-
-      // Only include password if it was provided
-      if (formData.password) {
-        variables.password = formData.password;
-      }
-
-      await updateUser({ variables });
+      await updateUser({
+        variables: {
+          input: {
+            id: user.id,
+            email: formData.email,
+            firstName: formData.firstName,
+            lastName: formData.lastName,
+            role: formData.role,
+            ...(formData.password ? { password: formData.password } : {}),
+          },
+        },
+      });
 
       onSuccess();
     } catch (err) {
@@ -83,7 +73,7 @@ export default function EditUserModal({
   const isEditingSelf = currentUser?.id === user.id;
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+    <div className="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center z-50">
       <div className="bg-white p-6 rounded-lg shadow-xl max-w-md w-full">
         <h2 className="text-2xl font-bold mb-4">Edit User</h2>
         <form onSubmit={handleSubmit}>

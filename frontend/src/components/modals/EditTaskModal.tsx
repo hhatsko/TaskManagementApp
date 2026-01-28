@@ -1,7 +1,10 @@
 import { useState } from "react";
-import { useMutation, useQuery } from "@apollo/client";
-import { UPDATE_TASK } from "../../graphql/mutations";
-import { GET_TASKS, GET_PROJECTS } from "../../graphql/queries";
+import { useMutation } from "@apollo/client";
+import {
+  UpdateTaskDocument,
+  GetTasksDocument,
+} from "../../graphql/generated/graphql";
+import { useGetProjectsQuery } from "../../graphql/generated/graphql";
 
 interface Task {
   id: number;
@@ -27,14 +30,13 @@ export default function EditTaskModal({
   const [description, setDescription] = useState(task?.description || "");
   const projectId = task?.projectId.toString() || "";
   const [priority, setPriority] = useState(task?.priority || "Medium");
-  const [status, setStatus] = useState(task?.status || "Todo");
   const [error, setError] = useState("");
 
-  const { data: projectsData } = useQuery(GET_PROJECTS);
+  const { data: projectsData } = useGetProjectsQuery();
   const projects = projectsData?.projects || [];
 
-  const [updateTask, { loading }] = useMutation(UPDATE_TASK, {
-    refetchQueries: [{ query: GET_TASKS }],
+  const [updateTask, { loading }] = useMutation(UpdateTaskDocument, {
+    refetchQueries: [{ query: GetTasksDocument }],
     onCompleted: () => {
       setError("");
       onClose();
@@ -57,11 +59,12 @@ export default function EditTaskModal({
 
     await updateTask({
       variables: {
-        id: task.id,
-        title: title.trim(),
-        description: description.trim() || null,
-        priority,
-        status,
+        input: {
+          id: task.id,
+          title: title.trim(),
+          description: description.trim() || null,
+          priority,
+        },
       },
     });
   };
@@ -99,8 +102,13 @@ export default function EditTaskModal({
         </div>
 
         {error && (
-          <div className="mx-6 mt-4 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded">
-            {error}
+          <div
+            className="mx-6 mt-4 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded truncate max-w-xs"
+            title={error}
+          >
+            <span className="truncate inline-block max-w-xs align-bottom">
+              {error}
+            </span>
           </div>
         )}
 
@@ -117,10 +125,10 @@ export default function EditTaskModal({
                 id="title"
                 type="text"
                 required
-                maxLength={255}
+                maxLength={200}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent truncate"
                 placeholder="Enter task title"
                 autoFocus
               />
@@ -139,7 +147,7 @@ export default function EditTaskModal({
                 onChange={(e) => setDescription(e.target.value)}
                 rows={3}
                 maxLength={4000}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent line-clamp-2"
                 placeholder="Enter task description (optional)"
               />
             </div>
@@ -158,7 +166,7 @@ export default function EditTaskModal({
                 className="w-full px-3 py-2 border border-gray-300 rounded-md bg-gray-100 cursor-not-allowed"
               >
                 {projects.map((project: { id: number; name: string }) => (
-                  <option key={project.id} value={project.id}>
+                  <option key={project.id} value={project.id} title={project.name}>
                     {project.name}
                   </option>
                 ))}
@@ -185,25 +193,6 @@ export default function EditTaskModal({
                 <option value="Medium">Medium</option>
                 <option value="High">High</option>
                 <option value="Critical">Critical</option>
-              </select>
-            </div>
-
-            <div>
-              <label
-                htmlFor="status"
-                className="block text-sm font-medium text-gray-700 mb-1"
-              >
-                Status
-              </label>
-              <select
-                id="status"
-                value={status}
-                onChange={(e) => setStatus(e.target.value)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              >
-                <option value="Todo">Todo</option>
-                <option value="InProgress">In Progress</option>
-                <option value="Done">Done</option>
               </select>
             </div>
           </div>

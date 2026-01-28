@@ -23,8 +23,13 @@ export default function AdminLayout() {
         <div className="w-64 bg-gradient-to-b from-purple-700 to-purple-900 shadow-md min-h-screen">
           <div className="p-6">
             <h2 className="text-2xl font-bold text-white">Admin Panel</h2>
-            <div className="mt-2 text-sm text-purple-200">
-              {user?.firstName} {user?.lastName}
+            <div
+              className="mt-2 text-sm text-purple-200 truncate max-w-[10em]"
+              title={`${user?.firstName ?? ""} ${user?.lastName ?? ""}`.trim()}
+            >
+              <span className="truncate inline-block max-w-[8em] align-bottom">
+                {user?.firstName} {user?.lastName}
+              </span>
               <span className="ml-2 px-2 py-1 bg-yellow-400 text-purple-900 text-xs rounded font-medium">
                 Admin
               </span>

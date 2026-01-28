@@ -1,0 +1,457 @@
+schema {
+  query: Query
+  mutation: Mutation
+}
+
+type User {
+  id: Int!
+  email: Email!
+  passwordHash: String!
+  firstName: String!
+  lastName: String!
+  role: String!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  ownedProjects: [Project!]!
+  assignedTasks: [Task!]!
+}
+
+input PriorityOperationFilterInput {
+  eq: Priority
+  neq: Priority
+  in: [Priority!]
+  nin: [Priority!]
+}
+
+input CommentSortInput {
+  id: SortEnumType
+  taskId: SortEnumType
+  userId: SortEnumType
+  content: SortEnumType
+  createdAt: SortEnumType
+  task: TaskSortInput
+  user: UserSortInput
+}
+
+input UserFilterInput {
+  and: [UserFilterInput!]
+  or: [UserFilterInput!]
+  id: IntOperationFilterInput
+  email: EmailFilterInput
+  passwordHash: StringOperationFilterInput
+  firstName: StringOperationFilterInput
+  lastName: StringOperationFilterInput
+  role: StringOperationFilterInput
+  createdAt: DateTimeOperationFilterInput
+  updatedAt: DateTimeOperationFilterInput
+  ownedProjects: ListFilterInputTypeOfProjectFilterInput
+  assignedTasks: ListFilterInputTypeOfTaskFilterInput
+}
+
+input UpdateProjectInput {
+  id: Int!
+  name: String!
+  description: String
+}
+
+input UpdateTaskStatusInput {
+  taskId: Int!
+  newStatus: String!
+}
+
+type Comment {
+  id: Int!
+  taskId: Int!
+  userId: Int!
+  content: String!
+  createdAt: DateTime!
+  task: Task!
+  user: User!
+}
+
+input ListFilterInputTypeOfCommentFilterInput {
+  all: CommentFilterInput
+  none: CommentFilterInput
+  some: CommentFilterInput
+  any: Boolean
+}
+
+input StringOperationFilterInput {
+  and: [StringOperationFilterInput!]
+  or: [StringOperationFilterInput!]
+  eq: String
+  neq: String
+  contains: String
+  ncontains: String
+  in: [String]
+  nin: [String]
+  startsWith: String
+  nstartsWith: String
+  endsWith: String
+  nendsWith: String
+}
+
+input ListFilterInputTypeOfTaskFilterInput {
+  all: TaskFilterInput
+  none: TaskFilterInput
+  some: TaskFilterInput
+  any: Boolean
+}
+
+input ActivityLogSortInput {
+  id: SortEnumType
+  entityType: SortEnumType
+  entityId: SortEnumType
+  action: SortEnumType
+  userId: SortEnumType
+  changes: SortEnumType
+  createdAt: SortEnumType
+  user: UserSortInput
+}
+
+input CreateTaskInput {
+  projectId: Int!
+  title: String!
+  description: String
+  priority: String!
+  dueDate: DateTime
+}
+
+input ProjectSortInput {
+  id: SortEnumType
+  name: SortEnumType
+  description: SortEnumType
+  ownerId: SortEnumType
+  createdAt: SortEnumType
+  updatedAt: SortEnumType
+  owner: UserSortInput
+}
+
+type Query {
+  users: [UserResponseDto!]!
+  user(id: Int!): UserResponseDto
+  me: UserResponseDto
+  projects: [ProjectResponseDto!]!
+  projectTasks(projectId: Int!): [TaskResponseDto!]!
+  project(id: Int!): ProjectResponseDto
+  tasks(projectId: Int): [TaskResponseDto!]!
+  task(id: Int!): TaskResponseDto
+  comments(taskId: Int where: CommentFilterInput order: [CommentSortInput!]): [Comment!]!
+  activityLogs(entityType: String entityId: Int where: ActivityLogFilterInput order: [ActivityLogSortInput!]): [ActivityLog!]!
+}
+
+type Project {
+  id: Int!
+  name: String!
+  description: String
+  ownerId: Int!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  owner: User!
+  tasks: [Task!]!
+}
+
+input LoginInput {
+  email: String!
+  password: String!
+}
+
+type UserMutation {
+  createUser(input: CreateUserInput!): UserResponseDto!
+  updateUser(input: UpdateUserInput!): UserResponseDto!
+  deleteUser(id: Int!): Boolean!
+}
+
+input UserSortInput {
+  id: SortEnumType
+  email: EmailSortInput
+  passwordHash: SortEnumType
+  firstName: SortEnumType
+  lastName: SortEnumType
+  role: SortEnumType
+  createdAt: SortEnumType
+  updatedAt: SortEnumType
+}
+
+input CreateProjectInput {
+  name: String!
+  description: String
+}
+
+type UserResponseDto {
+  id: Int!
+  email: Email!
+  firstName: String!
+  lastName: String!
+  role: String!
+  createdAt: DateTime!
+}
+
+type ProjectResponseDto {
+  id: Int!
+  name: String!
+  description: String
+  ownerId: Int!
+  createdAt: DateTime!
+}
+
+input ActivityLogFilterInput {
+  and: [ActivityLogFilterInput!]
+  or: [ActivityLogFilterInput!]
+  id: IntOperationFilterInput
+  entityType: StringOperationFilterInput
+  entityId: IntOperationFilterInput
+  action: StringOperationFilterInput
+  userId: IntOperationFilterInput
+  changes: StringOperationFilterInput
+  createdAt: DateTimeOperationFilterInput
+  user: UserFilterInput
+}
+
+"Defines when a policy shall be executed."
+enum ApplyPolicy {
+  "Before the resolver was executed."
+  BEFORE_RESOLVER
+  "After the resolver was executed."
+  AFTER_RESOLVER
+  "The policy is applied in the validation step before the execution."
+  VALIDATION
+}
+
+input ListFilterInputTypeOfProjectFilterInput {
+  all: ProjectFilterInput
+  none: ProjectFilterInput
+  some: ProjectFilterInput
+  any: Boolean
+}
+
+input EmailSortInput {
+  value: SortEnumType
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+input TaskSortInput {
+  id: SortEnumType
+  title: SortEnumType
+  description: SortEnumType
+  projectId: SortEnumType
+  status: SortEnumType
+  priority: SortEnumType
+  assignedToId: SortEnumType
+  dueDate: SortEnumType
+  createdAt: SortEnumType
+  updatedAt: SortEnumType
+  project: ProjectSortInput
+  assignedTo: UserSortInput
+}
+
+input UpdateUserInput {
+  id: Int!
+  email: String
+  password: String
+  firstName: String
+  lastName: String
+  role: String
+}
+
+enum SortEnumType {
+  ASC
+  DESC
+}
+
+input CommentFilterInput {
+  and: [CommentFilterInput!]
+  or: [CommentFilterInput!]
+  id: IntOperationFilterInput
+  taskId: IntOperationFilterInput
+  userId: IntOperationFilterInput
+  content: StringOperationFilterInput
+  createdAt: DateTimeOperationFilterInput
+  task: TaskFilterInput
+  user: UserFilterInput
+}
+
+type Mutation {
+  login(input: LoginInput!): AuthResponseDto!
+  register(input: RegisterInput!): AuthResponseDto!
+  createProject(input: CreateProjectInput!): ProjectResponseDto!
+  updateProject(input: UpdateProjectInput!): ProjectResponseDto!
+  deleteProject(id: Int!): Boolean!
+  createTask(input: CreateTaskInput!): TaskResponseDto!
+  updateTask(input: UpdateTaskInput!): TaskResponseDto!
+  updateTaskStatus(input: UpdateTaskStatusInput!): TaskResponseDto!
+  deleteTask(id: Int!): Boolean!
+  addComment(taskId: Int! userId: Int! content: String!): CommentResponseDto!
+  deleteComment(id: Int!): Boolean!
+}
+
+type ActivityLog {
+  id: Int!
+  entityType: String!
+  entityId: Int!
+  action: String!
+  userId: Int
+  changes: String
+  createdAt: DateTime!
+  user: User
+}
+
+type Task {
+  id: Int!
+  title: String!
+  description: String
+  projectId: Int!
+  status: TaskStatus!
+  priority: Priority!
+  assignedToId: Int
+  dueDate: DateTime
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  project: Project!
+  assignedTo: User
+  comments: [Comment!]!
+}
+
+input EmailFilterInput {
+  and: [EmailFilterInput!]
+  or: [EmailFilterInput!]
+  value: StringOperationFilterInput
+}
+
+input IntOperationFilterInput {
+  eq: Int
+  neq: Int
+  in: [Int]
+  nin: [Int]
+  gt: Int
+  ngt: Int
+  gte: Int
+  ngte: Int
+  lt: Int
+  nlt: Int
+  lte: Int
+  nlte: Int
+}
+
+input RegisterInput {
+  email: String!
+  password: String!
+  firstName: String!
+  lastName: String!
+}
+
+input TaskFilterInput {
+  and: [TaskFilterInput!]
+  or: [TaskFilterInput!]
+  id: IntOperationFilterInput
+  title: StringOperationFilterInput
+  description: StringOperationFilterInput
+  projectId: IntOperationFilterInput
+  status: TaskStatusOperationFilterInput
+  priority: PriorityOperationFilterInput
+  assignedToId: IntOperationFilterInput
+  dueDate: DateTimeOperationFilterInput
+  createdAt: DateTimeOperationFilterInput
+  updatedAt: DateTimeOperationFilterInput
+  project: ProjectFilterInput
+  assignedTo: UserFilterInput
+  comments: ListFilterInputTypeOfCommentFilterInput
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  DONE
+}
+
+type CommentResponseDto {
+  id: Int!
+  taskId: Int!
+  userId: Int!
+  content: String!
+  createdAt: DateTime!
+}
+
+type AuthResponseDto {
+  token: String!
+  user: UserResponseDto!
+}
+
+type TaskResponseDto {
+  id: Int!
+  projectId: Int!
+  title: String!
+  description: String
+  status: String!
+  priority: String!
+  assignedToId: Int
+  dueDate: DateTime
+  createdAt: DateTime!
+}
+
+type Email {
+  value: String!
+}
+
+"The `DateTime` scalar represents an ISO-8601 compliant date time type."
+scalar DateTime
+
+input ProjectFilterInput {
+  and: [ProjectFilterInput!]
+  or: [ProjectFilterInput!]
+  id: IntOperationFilterInput
+  name: StringOperationFilterInput
+  description: StringOperationFilterInput
+  ownerId: IntOperationFilterInput
+  createdAt: DateTimeOperationFilterInput
+  updatedAt: DateTimeOperationFilterInput
+  owner: UserFilterInput
+  tasks: ListFilterInputTypeOfTaskFilterInput
+}
+
+input DateTimeOperationFilterInput {
+  eq: DateTime
+  neq: DateTime
+  in: [DateTime]
+  nin: [DateTime]
+  gt: DateTime
+  ngt: DateTime
+  gte: DateTime
+  ngte: DateTime
+  lt: DateTime
+  nlt: DateTime
+  lte: DateTime
+  nlte: DateTime
+}
+
+input TaskStatusOperationFilterInput {
+  eq: TaskStatus
+  neq: TaskStatus
+  in: [TaskStatus!]
+  nin: [TaskStatus!]
+}
+
+input UpdateTaskInput {
+  id: Int!
+  title: String!
+  description: String
+  priority: String!
+  dueDate: DateTime
+}
+
+input CreateUserInput {
+  email: String!
+  password: String!
+  firstName: String!
+  lastName: String!
+  role: String!
+}
+
+"The purpose of the `cost` directive is to define a `weight` for GraphQL types, fields, and arguments. Static analysis can use these weights when calculating the overall cost of a query or response."
+directive @cost("The `weight` argument defines what value to add to the overall cost for every appearance, or possible appearance, of a type, field, argument, etc." weight: String!) on SCALAR | OBJECT | FIELD_DEFINITION | ARGUMENT_DEFINITION | ENUM | INPUT_FIELD_DEFINITION

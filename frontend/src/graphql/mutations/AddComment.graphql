@@ -1,0 +1,9 @@
+mutation AddComment($taskId: Int!, $userId: Int!, $content: String!) {
+  addComment(taskId: $taskId, userId: $userId, content: $content) {
+    id
+    taskId
+    userId
+    content
+    createdAt
+  }
+}

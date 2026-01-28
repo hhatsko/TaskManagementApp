@@ -1,7 +1,9 @@
 import { useState } from "react";
-import { useMutation } from "@apollo/client";
-import { UPDATE_PROJECT } from "../../graphql/mutations";
-import { GET_PROJECT, GET_PROJECTS } from "../../graphql/queries";
+import { useUpdateProjectMutation } from "../../graphql/generated/graphql";
+import {
+  GetProjectsDocument,
+  GetProjectDocument,
+} from "../../graphql/generated/graphql";
 
 interface Project {
   id: number;
@@ -35,10 +37,10 @@ export default function EditProjectModal({
     setInitialized(false);
   }
 
-  const [updateProject, { loading }] = useMutation(UPDATE_PROJECT, {
+  const [updateProject, { loading }] = useUpdateProjectMutation({
     refetchQueries: [
-      { query: GET_PROJECTS },
-      { query: GET_PROJECT, variables: { id: project.id } },
+      { query: GetProjectsDocument },
+      { query: GetProjectDocument, variables: { id: project.id } },
     ],
     onCompleted: () => {
       setError("");
@@ -63,9 +65,11 @@ export default function EditProjectModal({
 
     await updateProject({
       variables: {
-        id: project.id,
-        name: trimmedName,
-        description: trimmedDescription || null,
+        input: {
+          id: project.id,
+          name: trimmedName,
+          description: trimmedDescription || null,
+        },
       },
     });
   };

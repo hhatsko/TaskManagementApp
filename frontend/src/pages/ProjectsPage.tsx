@@ -1,29 +1,28 @@
-import { useQuery } from "@apollo/client";
-import { GET_PROJECTS } from "../graphql/queries";
+import { useGetProjectsQuery } from "../graphql/generated/graphql";
 import { Link } from "react-router-dom";
 import { useModal } from "../hooks/useModal";
 import CreateProjectModal from "../components/modals/CreateProjectModal";
 
-interface Project {
-  id: number;
-  name: string;
-  description: string;
-  owner: {
-    firstName: string;
-    lastName: string;
-  };
-}
-
 export default function ProjectsPage() {
-  const { loading, error, data } = useQuery(GET_PROJECTS);
+  const { loading, error, data } = useGetProjectsQuery();
   const createModal = useModal();
 
   if (loading)
     return <div className="text-center py-8">Loading projects...</div>;
   if (error)
-    return <div className="text-red-600 py-8">Error: {error.message}</div>;
+    return (
+      <div
+        className="text-red-600 py-8 truncate max-w-2xl"
+        title={error.message}
+      >
+        Error:{" "}
+        <span className="truncate inline-block max-w-xs align-bottom">
+          {error.message}
+        </span>
+      </div>
+    );
 
-  const projects: Project[] = data?.projects || [];
+  const projects = data?.projects || [];
 
   return (
     <div>
@@ -44,14 +43,31 @@ export default function ProjectsPage() {
             to={`/dashboard/projects/${project.id}`}
             className="bg-white p-6 rounded-lg shadow hover:shadow-lg transition"
           >
-            <h3 className="text-xl font-semibold text-gray-900 mb-2">
+            <h3
+              className="text-xl font-semibold text-gray-900 mb-2 truncate max-w-xs sm:max-w-md md:max-w-lg lg:max-w-2xl xl:max-w-4xl"
+              title={project.name}
+            >
               {project.name}
             </h3>
-            <p className="text-gray-600 mb-4">
+            <p
+              className="text-gray-600 mb-4 line-clamp-2 max-w-2xl"
+              title={project.description || "No description"}
+            >
               {project.description || "No description"}
             </p>
-            <div className="text-sm text-gray-500">
-              Owner: {project.owner.firstName} {project.owner.lastName}
+            <div
+              className="text-sm text-gray-500 truncate max-w-xs"
+              title={`Owner: ${project.owner.firstName} ${project.owner.lastName} (ID: ${project.owner.id})`}
+            >
+              Owner:{" "}
+              <span className="truncate inline-block max-w-[7em] align-bottom">
+                {project.owner.firstName} {project.owner.lastName}
+              </span>{" "}
+              (ID:{" "}
+              <span className="truncate inline-block max-w-[5em] align-bottom">
+                {project.owner.id}
+              </span>
+              )
             </div>
           </Link>
         ))}

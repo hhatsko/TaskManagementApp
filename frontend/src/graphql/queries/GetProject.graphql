@@ -1,0 +1,14 @@
+query GetProject($id: Int!) {
+  project(id: $id) {
+    id
+    name
+    description
+    ownerId
+    createdAt
+    owner {
+      id
+      firstName
+      lastName
+    }
+  }
+}

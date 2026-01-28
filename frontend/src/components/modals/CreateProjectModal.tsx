@@ -1,7 +1,6 @@
 import { useState } from "react";
-import { useMutation } from "@apollo/client";
-import { CREATE_PROJECT } from "../../graphql/mutations";
-import { GET_PROJECTS } from "../../graphql/queries";
+import { GetProjectsDocument } from "../../graphql/generated/graphql";
+import { useCreateProjectMutation } from "../../graphql/generated/graphql";
 
 interface CreateProjectModalProps {
   isOpen: boolean;
@@ -16,8 +15,8 @@ export default function CreateProjectModal({
   const [description, setDescription] = useState("");
   const [error, setError] = useState("");
 
-  const [createProject, { loading }] = useMutation(CREATE_PROJECT, {
-    refetchQueries: [{ query: GET_PROJECTS }],
+  const [createProject, { loading }] = useCreateProjectMutation({
+    refetchQueries: [{ query: GetProjectsDocument }],
     onCompleted: () => {
       setName("");
       setDescription("");
@@ -40,8 +39,10 @@ export default function CreateProjectModal({
 
     await createProject({
       variables: {
-        name: name.trim(),
-        description: description.trim() || null,
+        input: {
+          name: name.trim(),
+          description: description.trim() || null,
+        },
       },
     });
   };

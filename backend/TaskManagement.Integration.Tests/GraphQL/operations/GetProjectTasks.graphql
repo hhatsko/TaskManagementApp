@@ -1,0 +1,10 @@
+query GetProjectTasks($projectId: Int!) {
+  projectTasks(projectId: $projectId) {
+    id
+    title
+    description
+    priority
+    status
+    projectId
+  }
+}

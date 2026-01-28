@@ -6,89 +6,125 @@ using TaskManagement.Domain.Exceptions;
 using TaskManagement.Domain.Interfaces;
 using Task = System.Threading.Tasks.Task;
 
-namespace TaskManagement.Application.Services;
-
-/// <summary>
-/// Service implementation for project-related business logic.
-/// </summary>
-public class ProjectService : IProjectService
+namespace TaskManagement.Application.Services
 {
-    private readonly IUnitOfWork _unitOfWork;
-
-    public ProjectService(IUnitOfWork unitOfWork)
+    /// <summary>
+    /// Service implementation for project-related business logic.
+    /// </summary>
+    public class ProjectService : IProjectService
     {
-        _unitOfWork = unitOfWork;
-    }
+        private readonly IUnitOfWork _unitOfWork;
 
-    public async Task<IEnumerable<ProjectResponseDto>> GetUserProjectsAsync(int userId, CancellationToken cancellationToken = default)
-    {
-        var projects = await _unitOfWork.Projects.GetByOwnerIdAsync(userId, cancellationToken);
-        return projects.Select(p => p.ToResponseDto());
-    }
+        public ProjectService(IUnitOfWork unitOfWork)
+        {
+            _unitOfWork = unitOfWork;
+        }
 
-    public async Task<ProjectResponseDto> GetProjectByIdAsync(int projectId, int userId, string? userRole, CancellationToken cancellationToken = default)
-    {
-        var project = await _unitOfWork.Projects.GetByIdAsync(projectId, cancellationToken);
+        public async Task<IEnumerable<ProjectResponseDto>> GetUserProjectsAsync(
+            int userId,
+            CancellationToken cancellationToken = default
+        )
+        {
+            var projects = await _unitOfWork.Projects.GetByOwnerIdAsync(userId, cancellationToken);
+            return projects.Select(p => p.ToResponseDto());
+        }
 
-        if (project == null)
-            throw new ProjectNotFoundException(projectId);
+        public async Task<IEnumerable<ProjectResponseDto>> GetAllProjectsAsync(
+            CancellationToken cancellationToken = default
+        )
+        {
+            var projects = await _unitOfWork.Projects.GetAllAsync(cancellationToken);
+            return projects.Select(p => p.ToResponseDto());
+        }
 
-        // Authorization check
-        project.EnsureCanBeModifiedBy(userId, userRole);
+        public async Task<ProjectResponseDto> GetProjectByIdAsync(
+            int projectId,
+            int userId,
+            string? userRole,
+            CancellationToken cancellationToken = default
+        )
+        {
+            var project = await _unitOfWork.Projects.GetByIdAsync(projectId, cancellationToken);
 
-        return project.ToResponseDto();
-    }
+            if (project == null)
+                throw new ProjectNotFoundException(projectId);
 
-    public async Task<ProjectResponseDto> CreateProjectAsync(CreateProjectDto dto, int ownerId, CancellationToken cancellationToken = default)
-    {
-        // Use domain factory method (validation inside)
-        var project = Domain.Entities.Project.Create(ownerId, dto.Name, dto.Description);
+            // Authorization check
+            project.EnsureCanBeModifiedBy(userId, userRole);
 
-        // Add to repository
-        await _unitOfWork.Projects.AddAsync(project, cancellationToken);
+            return project.ToResponseDto();
+        }
 
-        // Save changes (Unit of Work coordinates)
-        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        public async Task<ProjectResponseDto> CreateProjectAsync(
+            CreateProjectDto dto,
+            int ownerId,
+            CancellationToken cancellationToken = default
+        )
+        {
+            // Use domain factory method (validation inside)
+            var project = Domain.Entities.Project.Create(ownerId, dto.Name, dto.Description);
 
-        return project.ToResponseDto();
-    }
+            // Add to repository
+            await _unitOfWork.Projects.AddAsync(project, cancellationToken);
 
-    public async Task<ProjectResponseDto> UpdateProjectAsync(UpdateProjectDto dto, int userId, string? userRole, CancellationToken cancellationToken = default)
-    {
-        var project = await _unitOfWork.Projects.GetByIdAsync(dto.Id, cancellationToken);
+            // Save changes (Unit of Work coordinates)
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-        if (project == null)
-            throw new ProjectNotFoundException(dto.Id);
+            // Reload project with Owner included to avoid null reference
+            var projectWithOwner = await _unitOfWork.Projects.GetByIdAsync(
+                project.Id,
+                cancellationToken
+            );
+            return projectWithOwner!.ToResponseDto();
+        }
 
-        // Authorization check (domain logic)
-        project.EnsureCanBeModifiedBy(userId, userRole);
+        public async Task<ProjectResponseDto> UpdateProjectAsync(
+            UpdateProjectDto dto,
+            int userId,
+            string? userRole,
+            CancellationToken cancellationToken = default
+        )
+        {
+            var project = await _unitOfWork.Projects.GetByIdAsync(dto.Id, cancellationToken);
 
-        // Update details (domain logic with validation)
-        project.UpdateDetails(dto.Name, dto.Description);
+            if (project == null)
+                throw new ProjectNotFoundException(dto.Id);
 
-        // Mark as updated
-        await _unitOfWork.Projects.UpdateAsync(project, cancellationToken);
+            // Authorization check (domain logic)
+            project.EnsureCanBeModifiedBy(userId, userRole);
 
-        // Save changes
-        await _unitOfWork.SaveChangesAsync(cancellationToken);
+            // Update details (domain logic with validation)
+            project.UpdateDetails(dto.Name, dto.Description);
 
-        return project.ToResponseDto();
-    }
+            // Mark as updated
+            await _unitOfWork.Projects.UpdateAsync(project, cancellationToken);
 
-    public async Task DeleteProjectAsync(int projectId, int userId, string? userRole, CancellationToken cancellationToken = default)
-    {
-        var project = await _unitOfWork.Projects.GetByIdAsync(projectId, cancellationToken);
+            // Save changes
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-        if (project == null)
-            throw new ProjectNotFoundException(projectId);
+            return project.ToResponseDto();
+        }
 
-        // Authorization check
-        project.EnsureCanBeModifiedBy(userId, userRole);
+        public async Task DeleteProjectAsync(
+            int projectId,
+            int userId,
+            string? userRole,
+            CancellationToken cancellationToken = default
+        )
+        {
+            var project = await _unitOfWork.Projects.GetByIdAsync(projectId, cancellationToken);
 
-        // Delete project
-        await _unitOfWork.Projects.DeleteAsync(project, cancellationToken);
+            if (project == null)
+                throw new ProjectNotFoundException(projectId);
 
-        // Save changes
-        await _unitOfWork.SaveChangesAsync(cancellationToken);
+            // Authorization check
+            project.EnsureCanBeModifiedBy(userId, userRole);
+
+            // Delete project
+            await _unitOfWork.Projects.DeleteAsync(project, cancellationToken);
+
+            // Save changes
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+        }
     }
 }

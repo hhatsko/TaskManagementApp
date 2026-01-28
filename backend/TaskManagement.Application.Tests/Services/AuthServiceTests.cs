@@ -4,323 +4,315 @@ using TaskManagement.Application.DTOs;
 using TaskManagement.Application.Services;
 using TaskManagement.Domain.Entities;
 using TaskManagement.Domain.Interfaces;
-using TaskManagement.Domain.ValueObjects;
-using Xunit;
 using Task = System.Threading.Tasks.Task;
 
-namespace TaskManagement.Application.Tests.Services;
-
-public class AuthServiceTests : TestBase
+namespace TaskManagement.Application.Tests.Services
 {
-    private readonly AuthService _authService;
-    private readonly Mock<IUserRepository> _mockUserRepository;
-
-    public AuthServiceTests()
+    public class AuthServiceTests : TestBase
     {
-        _mockUserRepository = new Mock<IUserRepository>();
-        MockUnitOfWork.Setup(u => u.Users).Returns(_mockUserRepository.Object);
-        _authService = new AuthService(MockUnitOfWork.Object);
-    }
+        private readonly AuthService _authService;
+        private readonly Mock<IUserRepository> _mockUserRepository;
 
-    [Fact]
-    public async Task Login_ShouldReturnUser_WhenCredentialsValid()
-    {
-        // Arrange
-        var email = "test@example.com";
-        var password = "Password123!";
-        var hashedPassword = BCrypt.Net.BCrypt.HashPassword(password);
+        public AuthServiceTests()
+        {
+            _mockUserRepository = new Mock<IUserRepository>();
+            MockUnitOfWork.Setup(u => u.Users).Returns(_mockUserRepository.Object);
+            _authService = new AuthService(MockUnitOfWork.Object);
+        }
 
-        var user = User.Create(
-            email,
-            hashedPassword,
-            "Test",
-            "User"
-        );
+        [Fact]
+        public async Task Login_ShouldReturnUser_WhenCredentialsValid()
+        {
+            // Arrange
+            var email = "test@example.com";
+            var password = "Password123!";
+            var hashedPassword = BCrypt.Net.BCrypt.HashPassword(password);
 
-        _mockUserRepository
-            .Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new List<User> { user });
+            var user = User.Create(email, hashedPassword, "Test", "User");
 
-        var loginDto = new LoginDto(email, password);
+            _mockUserRepository
+                .Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new List<User> { user });
 
-        // Act
-        var result = await _authService.LoginAsync(loginDto);
+            var loginDto = new LoginDto(email, password);
 
-        // Assert
-        result.Should().NotBeNull();
-        result.Email.Value.Should().Be(email);
-    }
+            // Act
+            var result = await _authService.LoginAsync(loginDto);
 
-    [Fact]
-    public async Task Login_ShouldReturnNull_WhenCredentialsInvalid()
-    {
-        // Arrange
-        var email = "test@example.com";
-        var password = "WrongPassword";
+            // Assert
+            result.Should().NotBeNull();
+            result.Email.Value.Should().Be(email);
+        }
 
-        _mockUserRepository
-            .Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new List<User>());
+        [Fact]
+        public async Task Login_ShouldReturnNull_WhenCredentialsInvalid()
+        {
+            // Arrange
+            var email = "test@example.com";
+            var password = "WrongPassword";
 
-        var loginDto = new LoginDto(email, password);
+            _mockUserRepository
+                .Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new List<User>());
 
-        // Act
-        Func<Task> act = async () => await _authService.LoginAsync(loginDto);
+            var loginDto = new LoginDto(email, password);
 
-        // Assert
-        await act.Should().ThrowAsync<UnauthorizedAccessException>()
-            .WithMessage("Invalid email or password");
-    }
+            // Act
+            Func<Task> act = async () => await _authService.LoginAsync(loginDto);
 
-    [Fact]
-    public async Task Login_ShouldThrowException_WhenUserNotFound()
-    {
-        // Arrange
-        var loginDto = new LoginDto("nonexistent@example.com", "password");
+            // Assert
+            await act.Should()
+                .ThrowAsync<UnauthorizedAccessException>()
+                .WithMessage("Invalid email or password");
+        }
 
-        _mockUserRepository
-            .Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new List<User>());
+        [Fact]
+        public async Task Login_ShouldThrowException_WhenUserNotFound()
+        {
+            // Arrange
+            var loginDto = new LoginDto("nonexistent@example.com", "password");
 
-        // Act
-        Func<Task> act = async () => await _authService.LoginAsync(loginDto);
+            _mockUserRepository
+                .Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new List<User>());
 
-        // Assert
-        await act.Should().ThrowAsync<UnauthorizedAccessException>()
-            .WithMessage("Invalid email or password");
-    }
+            // Act
+            Func<Task> act = async () => await _authService.LoginAsync(loginDto);
 
-    [Fact]
-    public async Task Login_ShouldThrowException_WhenPasswordIncorrect()
-    {
-        // Arrange
-        var email = "test@example.com";
-        var correctPassword = "CorrectPassword123!";
-        var wrongPassword = "WrongPassword";
-        var hashedPassword = BCrypt.Net.BCrypt.HashPassword(correctPassword);
+            // Assert
+            await act.Should()
+                .ThrowAsync<UnauthorizedAccessException>()
+                .WithMessage("Invalid email or password");
+        }
 
-        var user = User.Create(email, hashedPassword, "Test", "User");
+        [Fact]
+        public async Task Login_ShouldThrowException_WhenPasswordIncorrect()
+        {
+            // Arrange
+            var email = "test@example.com";
+            var correctPassword = "CorrectPassword123!";
+            var wrongPassword = "WrongPassword";
+            var hashedPassword = BCrypt.Net.BCrypt.HashPassword(correctPassword);
 
-        _mockUserRepository
-            .Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new List<User> { user });
+            var user = User.Create(email, hashedPassword, "Test", "User");
 
-        var loginDto = new LoginDto(email, wrongPassword);
+            _mockUserRepository
+                .Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new List<User> { user });
 
-        // Act
-        Func<Task> act = async () => await _authService.LoginAsync(loginDto);
+            var loginDto = new LoginDto(email, wrongPassword);
 
-        // Assert
-        await act.Should().ThrowAsync<UnauthorizedAccessException>()
-            .WithMessage("Invalid email or password");
-    }
+            // Act
+            Func<Task> act = async () => await _authService.LoginAsync(loginDto);
 
-    [Fact]
-    public async Task Login_ShouldVerifyPasswordHash_WhenLoggingIn()
-    {
-        // Arrange
-        var email = "test@example.com";
-        var password = "SecurePassword123!";
-        var hashedPassword = BCrypt.Net.BCrypt.HashPassword(password);
+            // Assert
+            await act.Should()
+                .ThrowAsync<UnauthorizedAccessException>()
+                .WithMessage("Invalid email or password");
+        }
 
-        var user = User.Create(email, hashedPassword, "Test", "User");
+        [Fact]
+        public async Task Login_ShouldVerifyPasswordHash_WhenLoggingIn()
+        {
+            // Arrange
+            var email = "test@example.com";
+            var password = "SecurePassword123!";
+            var hashedPassword = BCrypt.Net.BCrypt.HashPassword(password);
 
-        _mockUserRepository
-            .Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new List<User> { user });
+            var user = User.Create(email, hashedPassword, "Test", "User");
 
-        var loginDto = new LoginDto(email, password);
+            _mockUserRepository
+                .Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new List<User> { user });
 
-        // Act
-        var result = await _authService.LoginAsync(loginDto);
+            var loginDto = new LoginDto(email, password);
 
-        // Assert
-        result.Should().NotBeNull();
-        BCrypt.Net.BCrypt.Verify(password, result.PasswordHash).Should().BeTrue();
-    }
+            // Act
+            var result = await _authService.LoginAsync(loginDto);
 
-    // Registration Tests
-    [Fact]
-    public async Task Register_ShouldSucceed_WhenValidData()
-    {
-        // Arrange
-        var registerDto = new RegisterDto(
-            "newuser@example.com",
-            "password123",
-            "John",
-            "Doe"
-        );
+            // Assert
+            result.Should().NotBeNull();
+            BCrypt.Net.BCrypt.Verify(password, result.PasswordHash).Should().BeTrue();
+        }
 
-        _mockUserRepository
-            .Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new List<User>());
+        // Registration Tests
+        [Fact]
+        public async Task Register_ShouldSucceed_WhenValidData()
+        {
+            // Arrange
+            var registerDto = new RegisterDto("newuser@example.com", "password123", "John", "Doe");
 
-        // Act
-        var result = await _authService.RegisterAsync(registerDto);
+            _mockUserRepository
+                .Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new List<User>());
 
-        // Assert
-        result.Should().NotBeNull();
-        result.Email.Value.Should().Be(registerDto.Email);
-        result.FirstName.Should().Be(registerDto.FirstName);
-        result.LastName.Should().Be(registerDto.LastName);
+            // Act
+            var result = await _authService.RegisterAsync(registerDto);
 
-        _mockUserRepository.Verify(r => r.AddAsync(It.IsAny<User>(), It.IsAny<CancellationToken>()), Times.Once);
-        MockUnitOfWork.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
-    }
+            // Assert
+            result.Should().NotBeNull();
+            result.Email.Value.Should().Be(registerDto.Email);
+            result.FirstName.Should().Be(registerDto.FirstName);
+            result.LastName.Should().Be(registerDto.LastName);
 
-    [Fact]
-    public async Task Register_ShouldHashPassword_WhenCreatingUser()
-    {
-        // Arrange
-        var plainPassword = "plainpassword123";
-        var registerDto = new RegisterDto(
-            "test@example.com",
-            plainPassword,
-            "Test",
-            "User"
-        );
+            _mockUserRepository.Verify(
+                r => r.AddAsync(It.IsAny<User>(), It.IsAny<CancellationToken>()),
+                Times.Once
+            );
+            MockUnitOfWork.Verify(
+                u => u.SaveChangesAsync(It.IsAny<CancellationToken>()),
+                Times.Once
+            );
+        }
 
-        User? capturedUser = null;
-        _mockUserRepository
-            .Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new List<User>());
+        [Fact]
+        public async Task Register_ShouldHashPassword_WhenCreatingUser()
+        {
+            // Arrange
+            var plainPassword = "plainpassword123";
+            var registerDto = new RegisterDto("test@example.com", plainPassword, "Test", "User");
 
-        _mockUserRepository
-            .Setup(r => r.AddAsync(It.IsAny<User>(), It.IsAny<CancellationToken>()))
-            .Callback<User, CancellationToken>((u, ct) => capturedUser = u);
+            User? capturedUser = null;
+            _mockUserRepository
+                .Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new List<User>());
 
-        // Act
-        await _authService.RegisterAsync(registerDto);
+            _mockUserRepository
+                .Setup(r => r.AddAsync(It.IsAny<User>(), It.IsAny<CancellationToken>()))
+                .Callback<User, CancellationToken>((u, ct) => capturedUser = u);
 
-        // Assert
-        capturedUser.Should().NotBeNull();
-        capturedUser!.PasswordHash.Should().NotBe(plainPassword);
-        capturedUser.PasswordHash.Should().NotBeNullOrEmpty();
-        BCrypt.Net.BCrypt.Verify(plainPassword, capturedUser.PasswordHash).Should().BeTrue();
-    }
+            // Act
+            await _authService.RegisterAsync(registerDto);
 
-    [Fact]
-    public async Task Register_ShouldThrowException_WhenEmailAlreadyExists()
-    {
-        // Arrange
-        var existingEmail = "existing@example.com";
-        var existingUser = User.Create(existingEmail, "hashedPassword", "Existing", "User");
+            // Assert
+            capturedUser.Should().NotBeNull();
+            capturedUser!.PasswordHash.Should().NotBe(plainPassword);
+            capturedUser.PasswordHash.Should().NotBeNullOrEmpty();
+            BCrypt.Net.BCrypt.Verify(plainPassword, capturedUser.PasswordHash).Should().BeTrue();
+        }
 
-        _mockUserRepository
-            .Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new List<User> { existingUser });
+        [Fact]
+        public async Task Register_ShouldThrowException_WhenEmailAlreadyExists()
+        {
+            // Arrange
+            var existingEmail = "existing@example.com";
+            var existingUser = User.Create(existingEmail, "hashedPassword", "Existing", "User");
 
-        var registerDto = new RegisterDto(
-            existingEmail,
-            "password123",
-            "New",
-            "User"
-        );
+            _mockUserRepository
+                .Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new List<User> { existingUser });
 
-        // Act
-        Func<Task> act = async () => await _authService.RegisterAsync(registerDto);
+            var registerDto = new RegisterDto(existingEmail, "password123", "New", "User");
 
-        // Assert
-        await act.Should().ThrowAsync<InvalidOperationException>()
-            .WithMessage("*already exists*");
+            // Act
+            Func<Task> act = async () => await _authService.RegisterAsync(registerDto);
 
-        _mockUserRepository.Verify(r => r.AddAsync(It.IsAny<User>(), It.IsAny<CancellationToken>()), Times.Never);
-        MockUnitOfWork.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
-    }
+            // Assert
+            await act.Should()
+                .ThrowAsync<InvalidOperationException>()
+                .WithMessage("*already exists*");
 
-    [Fact]
-    public async Task Register_ShouldSaveUser_WhenSuccessful()
-    {
-        // Arrange
-        var registerDto = new RegisterDto(
-            "newuser@example.com",
-            "password123",
-            "John",
-            "Doe"
-        );
+            _mockUserRepository.Verify(
+                r => r.AddAsync(It.IsAny<User>(), It.IsAny<CancellationToken>()),
+                Times.Never
+            );
+            MockUnitOfWork.Verify(
+                u => u.SaveChangesAsync(It.IsAny<CancellationToken>()),
+                Times.Never
+            );
+        }
 
-        _mockUserRepository
-            .Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new List<User>());
+        [Fact]
+        public async Task Register_ShouldSaveUser_WhenSuccessful()
+        {
+            // Arrange
+            var registerDto = new RegisterDto("newuser@example.com", "password123", "John", "Doe");
 
-        // Act
-        await _authService.RegisterAsync(registerDto);
+            _mockUserRepository
+                .Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new List<User>());
 
-        // Assert
-        _mockUserRepository.Verify(r => r.AddAsync(It.IsAny<User>(), It.IsAny<CancellationToken>()), Times.Once);
-        MockUnitOfWork.Verify(u => u.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
-    }
+            // Act
+            await _authService.RegisterAsync(registerDto);
 
-    [Fact]
-    public async Task Register_ShouldCreateUserWithDefaultRole_WhenNoRoleSpecified()
-    {
-        // Arrange
-        var registerDto = new RegisterDto(
-            "user@example.com",
-            "password123",
-            "Regular",
-            "User"
-        );
+            // Assert
+            _mockUserRepository.Verify(
+                r => r.AddAsync(It.IsAny<User>(), It.IsAny<CancellationToken>()),
+                Times.Once
+            );
+            MockUnitOfWork.Verify(
+                u => u.SaveChangesAsync(It.IsAny<CancellationToken>()),
+                Times.Once
+            );
+        }
 
-        User? capturedUser = null;
-        _mockUserRepository
-            .Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new List<User>());
+        [Fact]
+        public async Task Register_ShouldCreateUserWithDefaultRole_WhenNoRoleSpecified()
+        {
+            // Arrange
+            var registerDto = new RegisterDto("user@example.com", "password123", "Regular", "User");
 
-        _mockUserRepository
-            .Setup(r => r.AddAsync(It.IsAny<User>(), It.IsAny<CancellationToken>()))
-            .Callback<User, CancellationToken>((u, ct) => capturedUser = u);
+            User? capturedUser = null;
+            _mockUserRepository
+                .Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new List<User>());
 
-        // Act
-        await _authService.RegisterAsync(registerDto);
+            _mockUserRepository
+                .Setup(r => r.AddAsync(It.IsAny<User>(), It.IsAny<CancellationToken>()))
+                .Callback<User, CancellationToken>((u, ct) => capturedUser = u);
 
-        // Assert
-        capturedUser.Should().NotBeNull();
-        capturedUser!.Role.Should().Be("User");
-    }
+            // Act
+            await _authService.RegisterAsync(registerDto);
 
-    [Fact]
-    public async Task Login_ShouldBeCaseInsensitive_ForEmail()
-    {
-        // Arrange
-        var email = "Test@Example.COM";
-        var password = "Password123!";
-        var hashedPassword = BCrypt.Net.BCrypt.HashPassword(password);
+            // Assert
+            capturedUser.Should().NotBeNull();
+            capturedUser!.Role.Should().Be("User");
+        }
 
-        var user = User.Create("test@example.com", hashedPassword, "Test", "User");
+        [Fact]
+        public async Task Login_ShouldBeCaseInsensitive_ForEmail()
+        {
+            // Arrange
+            var email = "Test@Example.COM";
+            var password = "Password123!";
+            var hashedPassword = BCrypt.Net.BCrypt.HashPassword(password);
 
-        _mockUserRepository
-            .Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new List<User> { user });
+            var user = User.Create("test@example.com", hashedPassword, "Test", "User");
 
-        var loginDto = new LoginDto(email, password);
+            _mockUserRepository
+                .Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new List<User> { user });
 
-        // Act
-        var result = await _authService.LoginAsync(loginDto);
+            var loginDto = new LoginDto(email, password);
 
-        // Assert
-        result.Should().NotBeNull();
-    }
+            // Act
+            var result = await _authService.LoginAsync(loginDto);
 
-    [Fact]
-    public async Task Register_ShouldBeCaseInsensitive_ForDuplicateEmail()
-    {
-        // Arrange
-        var existingEmail = "test@example.com";
-        var newEmail = "TEST@EXAMPLE.COM";
-        var existingUser = User.Create(existingEmail, "hash", "Test", "User");
+            // Assert
+            result.Should().NotBeNull();
+        }
 
-        _mockUserRepository
-            .Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new List<User> { existingUser });
+        [Fact]
+        public async Task Register_ShouldBeCaseInsensitive_ForDuplicateEmail()
+        {
+            // Arrange
+            var existingEmail = "test@example.com";
+            var newEmail = "TEST@EXAMPLE.COM";
+            var existingUser = User.Create(existingEmail, "hash", "Test", "User");
 
-        var registerDto = new RegisterDto(newEmail, "password", "New", "User");
+            _mockUserRepository
+                .Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new List<User> { existingUser });
 
-        // Act
-        Func<Task> act = async () => await _authService.RegisterAsync(registerDto);
+            var registerDto = new RegisterDto(newEmail, "password", "New", "User");
 
-        // Assert
-        await act.Should().ThrowAsync<InvalidOperationException>()
-            .WithMessage("*already exists*");
+            // Act
+            Func<Task> act = async () => await _authService.RegisterAsync(registerDto);
+
+            // Assert
+            await act.Should()
+                .ThrowAsync<InvalidOperationException>()
+                .WithMessage("*already exists*");
+        }
     }
 }

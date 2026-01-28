@@ -1,5 +1,9 @@
 import { useQuery } from "@apollo/client";
-import { GET_USERS, GET_PROJECTS, GET_TASKS } from "../../graphql/queries";
+import {
+  GetUsersDocument,
+  GetTasksDocument,
+} from "../../graphql/generated/graphql";
+import { useGetProjectsQuery } from "../../graphql/generated/graphql";
 
 interface Task {
   id: number;
@@ -16,15 +20,13 @@ interface User {
 
 interface Project {
   id: number;
-  owner: {
-    id: number;
-  };
+  ownerId: number;
 }
 
 export default function SystemStatsPage() {
-  const { data: usersData } = useQuery(GET_USERS);
-  const { data: projectsData } = useQuery(GET_PROJECTS);
-  const { data: tasksData } = useQuery(GET_TASKS);
+  const { data: usersData } = useQuery(GetUsersDocument);
+  const { data: projectsData } = useGetProjectsQuery();
+  const { data: tasksData } = useQuery(GetTasksDocument);
 
   const users: User[] = usersData?.users || [];
   const projects: Project[] = projectsData?.projects || [];
@@ -193,7 +195,7 @@ export default function SystemStatsPage() {
         <div className="space-y-3">
           {users.map((user: User) => {
             const userProjects = projects.filter(
-              (p: Project) => p.owner.id === user.id,
+              (p: Project) => p.ownerId === user.id,
             );
             return (
               <div
@@ -201,7 +203,10 @@ export default function SystemStatsPage() {
                 className="flex justify-between items-center py-2 border-b"
               >
                 <div>
-                  <span className="font-medium text-gray-900">
+                  <span
+                    className="font-medium text-gray-900 truncate max-w-xs inline-block align-bottom"
+                    title={`${user.firstName} ${user.lastName}`}
+                  >
                     {user.firstName} {user.lastName}
                   </span>
                   {user.role === "Admin" && (
@@ -210,7 +215,10 @@ export default function SystemStatsPage() {
                     </span>
                   )}
                 </div>
-                <span className="text-gray-600">
+                <span
+                  className="text-gray-600 truncate max-w-[7em] inline-block align-bottom"
+                  title={`${userProjects.length} projects`}
+                >
                   {userProjects.length} projects
                 </span>
               </div>

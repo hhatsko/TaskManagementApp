@@ -1,7 +1,8 @@
-namespace TaskManagement.Domain.Tests;
-
-public class TestBase
+namespace TaskManagement.Domain.Tests
 {
-    // Base class for domain tests
-    // Can be extended with common setup/teardown logic in the future
+    public class TestBase
+    {
+        // Base class for domain tests
+        // Extend with common setup/teardown logic if needed
+    }
 }

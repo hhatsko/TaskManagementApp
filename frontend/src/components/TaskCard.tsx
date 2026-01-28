@@ -8,10 +8,7 @@ interface TaskCardProps {
     priority: string;
     status: string;
     projectId: number;
-    assignedTo?: {
-      firstName: string;
-      lastName: string;
-    };
+    assignedToId?: number;
   };
   onStatusChange: (taskId: number, newStatus: string) => void;
   onEdit?: (task: any) => void; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -54,9 +51,17 @@ export default function TaskCard({
   return (
     <>
       <div className="bg-white p-4 rounded-lg shadow-sm border-2 border-gray-200 hover:shadow-md transition-all">
-        <h3 className="font-semibold text-gray-900 mb-2">{task.title}</h3>
+        <h3
+          className="font-semibold text-gray-900 mb-2 truncate max-w-xs sm:max-w-md md:max-w-lg lg:max-w-2xl xl:max-w-4xl"
+          title={task.title}
+        >
+          {task.title}
+        </h3>
         {task.description && (
-          <p className="text-sm text-gray-600 mb-3 line-clamp-2">
+          <p
+            className="text-sm text-gray-600 mb-3 line-clamp-2 max-w-2xl"
+            title={task.description}
+          >
             {task.description}
           </p>
         )}
@@ -66,9 +71,12 @@ export default function TaskCard({
           >
             {task.priority}
           </span>
-          {task.assignedTo && (
-            <div className="text-xs text-gray-500">
-              {task.assignedTo.firstName} {task.assignedTo.lastName}
+          {task.assignedToId && (
+            <div
+              className="text-xs text-gray-500 truncate max-w-[7em]"
+              title={`Assigned to: ${task.assignedToId}`}
+            >
+              Assigned to: {task.assignedToId}
             </div>
           )}
         </div>
@@ -114,9 +122,15 @@ export default function TaskCard({
             <h3 className="text-lg font-bold text-gray-900 mb-2">
               Delete Task
             </h3>
-            <p className="text-gray-600 mb-6">
-              Are you sure you want to delete "{task.title}"? This action cannot
-              be undone.
+            <p
+              className="text-gray-600 mb-6 line-clamp-2 max-w-2xl"
+              title={`Are you sure you want to delete "${task.title}"? This action cannot be undone.`}
+            >
+              Are you sure you want to delete{" "}
+              <span className="truncate inline-block max-w-[10em] align-bottom">
+                "{task.title}"
+              </span>
+              ? This action cannot be undone.
             </p>
             <div className="flex items-center justify-end gap-3">
               <button

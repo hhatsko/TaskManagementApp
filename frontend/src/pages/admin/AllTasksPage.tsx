@@ -1,6 +1,9 @@
 import { useQuery, useMutation } from "@apollo/client";
-import { GET_TASKS } from "../../graphql/queries";
-import { UPDATE_TASK, DELETE_TASK } from "../../graphql/mutations";
+import {
+  GetTasksDocument,
+  UpdateTaskStatusDocument,
+  DeleteTaskDocument,
+} from "../../graphql/generated/graphql";
 import KanbanBoard from "../../components/KanbanBoard";
 
 interface Task {
@@ -12,13 +15,13 @@ interface Task {
 }
 
 export default function AllTasksPage() {
-  const { loading, error, data } = useQuery(GET_TASKS);
-  const [updateTask] = useMutation(UPDATE_TASK, {
-    refetchQueries: [{ query: GET_TASKS }],
+  const { loading, error, data } = useQuery(GetTasksDocument);
+  const [updateTaskStatus] = useMutation(UpdateTaskStatusDocument, {
+    refetchQueries: [{ query: GetTasksDocument }],
   });
 
-  const [deleteTask] = useMutation(DELETE_TASK, {
-    refetchQueries: [{ query: GET_TASKS }],
+  const [deleteTask] = useMutation(DeleteTaskDocument, {
+    refetchQueries: [{ query: GetTasksDocument }],
     onError: (err) => {
       alert(`Failed to delete task: ${err.message}`);
     },
@@ -26,10 +29,12 @@ export default function AllTasksPage() {
 
   const handleStatusChange = async (taskId: number, newStatus: string) => {
     try {
-      await updateTask({
+      await updateTaskStatus({
         variables: {
-          id: taskId,
-          status: newStatus,
+          input: {
+            taskId,
+            newStatus,
+          },
         },
       });
     } catch (err) {
@@ -50,7 +55,17 @@ export default function AllTasksPage() {
   if (loading)
     return <div className="text-center py-8">Loading all tasks...</div>;
   if (error)
-    return <div className="text-red-600 py-8">Error: {error.message}</div>;
+    return (
+      <div
+        className="text-red-600 py-8 truncate max-w-2xl"
+        title={error.message}
+      >
+        Error:{" "}
+        <span className="truncate inline-block max-w-xs align-bottom">
+          {error.message}
+        </span>
+      </div>
+    );
 
   const tasks: Task[] = data?.tasks || [];
 

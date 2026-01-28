@@ -1,0 +1,12 @@
+query GetUser($id: Int!) {
+  user(id: $id) {
+    id
+    email {
+      value
+    }
+    firstName
+    lastName
+    role
+    createdAt
+  }
+}

@@ -1,6 +1,5 @@
 import { useState } from "react";
-import { useMutation } from "@apollo/client";
-import { CREATE_USER } from "../../graphql/mutations";
+import { useCreateUserMutation } from "../../graphql/generated/graphql";
 
 interface CreateUserModalProps {
   isOpen: boolean;
@@ -22,7 +21,7 @@ export default function CreateUserModal({
     role: "User",
   });
 
-  const [createUser, { loading }] = useMutation(CREATE_USER);
+  const [createUser, { loading }] = useCreateUserMutation();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -36,11 +35,13 @@ export default function CreateUserModal({
     try {
       await createUser({
         variables: {
-          email: formData.email,
-          password: formData.password,
-          firstName: formData.firstName,
-          lastName: formData.lastName,
-          role: formData.role,
+          input: {
+            email: formData.email,
+            password: formData.password,
+            firstName: formData.firstName,
+            lastName: formData.lastName,
+            role: formData.role,
+          },
         },
       });
 
@@ -65,7 +66,7 @@ export default function CreateUserModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+    <div className="fixed inset-0 bg-black/30 backdrop-blur-sm flex items-center justify-center z-50">
       <div className="bg-white p-6 rounded-lg shadow-xl max-w-md w-full">
         <h2 className="text-2xl font-bold mb-4">Create New User</h2>
         <form onSubmit={handleSubmit}>

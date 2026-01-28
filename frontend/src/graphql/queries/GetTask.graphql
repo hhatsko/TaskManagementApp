@@ -1,0 +1,13 @@
+query GetTask($id: Int!) {
+  task(id: $id) {
+    id
+    title
+    description
+    projectId
+    status
+    priority
+    assignedToId
+    dueDate
+    createdAt
+  }
+}

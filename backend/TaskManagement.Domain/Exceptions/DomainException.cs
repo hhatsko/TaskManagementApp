@@ -1,16 +1,14 @@
-namespace TaskManagement.Domain.Exceptions;
-
-/// <summary>
-/// Base exception for all domain logic violations.
-/// </summary>
-public class DomainException : Exception
+namespace TaskManagement.Domain.Exceptions
 {
-    public DomainException(string message) : base(message)
+    /// <summary>
+    /// Base exception for all domain logic violations.
+    /// </summary>
+    public class DomainException : Exception
     {
-    }
+        public DomainException(string message)
+            : base(message) { }
 
-    public DomainException(string message, Exception innerException)
-        : base(message, innerException)
-    {
+        public DomainException(string message, Exception innerException)
+            : base(message, innerException) { }
     }
 }

@@ -1,175 +1,144 @@
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using System.Net.Http.Json;
-using System.Text.Json;
-using TaskManagement.Infrastructure.Models;
+using TaskManagementClientNS;
 
-namespace TaskManagement.Integration.Tests;
-
-public class TestBase : IDisposable
+namespace TaskManagement.Integration.Tests
 {
-    protected CustomWebApplicationFactory Factory { get; }
-    protected HttpClient Client { get; }
-    private static readonly Dictionary<string, string> _tokenCache = new(); // Cache tokens to avoid duplicate registrations
-
-    protected TestBase(CustomWebApplicationFactory factory)
+    public class TestBase : IDisposable
     {
-        Factory = factory;
-        Factory.InitializeDatabase();  // Initialize database once
-        Client = Factory.CreateClient();
-    }
-
-    /// <summary>
-    /// Executes a GraphQL query or mutation
-    /// </summary>
-    protected async Task<JsonElement> ExecuteGraphQLAsync(string query, string? token = null)
-    {
-        var request = new HttpRequestMessage(HttpMethod.Post, "/graphql")
+        // Helper to create an HttpClient with the auth token
+        protected HttpClient CreateAuthHttpClient(string token)
         {
-            Content = JsonContent.Create(new { query })
-        };
-
-        if (!string.IsNullOrEmpty(token))
-        {
-            request.Headers.Add("Authorization", $"Bearer {token}");
-        }
-
-        var response = await Client.SendAsync(request);
-        var content = await response.Content.ReadAsStringAsync();
-
-        // Return parsed JSON
-        return JsonDocument.Parse(content).RootElement;
-    }
-
-    /// <summary>
-    /// Gets authentication token for a user (registers if needed, otherwise logs in)
-    /// </summary>
-    protected async Task<string> GetAuthTokenAsync(string email, string password)
-    {
-        // Check cache first
-        if (_tokenCache.TryGetValue(email, out var cachedToken))
-        {
-            return cachedToken;
-        }
-
-        // Try to register user first
-        var registerMutation = $@"
-            mutation {{
-                register(input: {{
-                    email: ""{email}""
-                    password: ""{password}""
-                    firstName: ""Test""
-                    lastName: ""User""
-                }}) {{
-                    token
-                    user {{
-                        id
-                        email
-                    }}
-                }}
-            }}";
-
-        var response = await ExecuteGraphQLAsync(registerMutation);
-
-        // Check if registration succeeded (no errors and has data)
-        if (!response.TryGetProperty("errors", out _) &&
-            response.TryGetProperty("data", out var registerData) &&
-            registerData.TryGetProperty("register", out var registerResult) &&
-            registerResult.ValueKind != System.Text.Json.JsonValueKind.Null &&
-            registerResult.TryGetProperty("token", out var registerToken))
-        {
-            var token = registerToken.GetString();
-            if (!string.IsNullOrEmpty(token))
+            var handler = new AuthHeaderHandler(token)
             {
-                _tokenCache[email] = token;
-                return token;
-            }
+                InnerHandler = Factory.Server.CreateHandler(),
+            };
+            return new HttpClient(handler)
+            {
+                BaseAddress = new Uri(Factory.Server.BaseAddress, "/graphql"),
+            };
         }
 
-        // If registration fails (user exists), try login
-        var loginMutation = $@"
-            mutation {{
-                login(input: {{
-                    email: ""{email}""
-                    password: ""{password}""
-                }}) {{
-                    token
-                    user {{
-                        id
-                        email
-                    }}
-                }}
-            }}";
+        protected CustomWebApplicationFactory Factory { get; }
+        protected ITaskManagementClient Client { get; }
+        private static readonly Dictionary<string, string> _tokenCache = new(); // Cache tokens to avoid duplicate registrations
 
-        response = await ExecuteGraphQLAsync(loginMutation);
-
-        if (!response.TryGetProperty("errors", out _) &&
-            response.TryGetProperty("data", out var loginData) &&
-            loginData.TryGetProperty("login", out var loginResult) &&
-            loginResult.ValueKind != System.Text.Json.JsonValueKind.Null &&
-            loginResult.TryGetProperty("token", out var loginToken))
+        protected TestBase(CustomWebApplicationFactory factory)
         {
-            var token = loginToken.GetString()!;
-            _tokenCache[email] = token;
-            return token;
+            Factory = factory;
+            Factory.InitializeDatabase(); // Initialize database once
+            // Get StrawberryShake client from DI
+            Client = factory.Services.GetRequiredService<ITaskManagementClient>();
         }
 
-        throw new Exception($"Failed to get auth token for {email}. Response: {response}");
-    }
+        // Removed raw GraphQL execution helper
 
-    /// <summary>
-    /// Creates a project and returns its ID
-    /// </summary>
-    protected async Task<int> CreateProjectAsync(string name, string description, string token)
-    {
-        var mutation = $@"
-            mutation {{
-                createProject(input: {{
-                    name: ""{name}""
-                    description: ""{description}""
-                }}) {{
-                    id
-                }}
-            }}";
+        /// <summary>
+        /// Gets authentication token for a user (registers if needed, otherwise logs in) using StrawberryShake
+        /// </summary>
+        protected async Task<string> GetAuthTokenAsync(string email, string password)
+        {
+            // Check cache first
+            if (_tokenCache.TryGetValue(email, out var cachedToken))
+            {
+                return cachedToken;
+            }
 
-        var response = await ExecuteGraphQLAsync(mutation, token);
-        return int.Parse(response.GetProperty("data").GetProperty("createProject").GetProperty("id").ToString());
-    }
+            // Try register
 
-    /// <summary>
-    /// Creates a task and returns its ID
-    /// </summary>
-    protected async Task<int> CreateTaskAsync(int projectId, string title, string description, string token)
-    {
-        var mutation = $@"
-            mutation {{
-                createTask(input: {{
-                    projectId: {projectId}
-                    title: ""{title}""
-                    description: ""{description}""
-                    priority: ""MEDIUM""
-                }}) {{
-                    id
-                }}
-            }}";
+            var registerResult = await Client.Register.ExecuteAsync(
+                new RegisterInput
+                {
+                    Email = email,
+                    Password = password,
+                    FirstName = "Test",
+                    LastName = "User",
+                }
+            );
 
-        var response = await ExecuteGraphQLAsync(mutation, token);
-        return int.Parse(response.GetProperty("data").GetProperty("createTask").GetProperty("id").ToString());
-    }
+            var regToken = registerResult.Data?.Register?.Token;
+            if (!string.IsNullOrEmpty(regToken))
+            {
+                _tokenCache[email] = regToken;
+                return regToken;
+            }
 
-    // Unique identifier helpers for test data isolation
-    protected string UniqueEmail(string prefix = "test")
-        => $"{prefix}_{Guid.NewGuid():N}@test.com";
+            // If registration fails (user exists), try login
+            var loginResult = await Client.Login.ExecuteAsync(
+                new LoginInput { Email = email, Password = password }
+            );
 
-    protected string UniqueName(string prefix = "Test")
-        => $"{prefix}_{Guid.NewGuid():N}";
+            var loginToken = loginResult.Data?.Login?.Token;
+            if (!string.IsNullOrEmpty(loginToken))
+            {
+                _tokenCache[email] = loginToken;
+                return loginToken;
+            }
 
-    protected string UniqueDescription(string prefix = "Description")
-        => $"{prefix}_{Guid.NewGuid():N}";
+            throw new Exception(
+                $"Failed to get auth token for {email}. Register errors: {string.Join(", ", registerResult.Errors.Select(e => e.Message))}; Login errors: {string.Join(", ", loginResult.Errors.Select(e => e.Message))}"
+            );
+        }
 
-    public void Dispose()
-    {
-        Client?.Dispose();
-        GC.SuppressFinalize(this);
+        /// <summary>
+        /// Creates a project and returns its ID using StrawberryShake
+        /// </summary>
+        protected async Task<int> CreateProjectAsync(string name, string description, string token)
+        {
+            // Pass token using a custom handler for test flexibility
+            var result = await Client
+                .CreateProject.WithHttpClient(CreateAuthHttpClient(token))
+                .ExecuteAsync(new CreateProjectInput { Name = name, Description = description });
+            var id = result.Data?.CreateProject?.Id;
+            if (id == null)
+                throw new Exception(
+                    $"Failed to create project. Errors: {string.Join(", ", result.Errors.Select(e => e.Message))}"
+                );
+            return id.Value;
+        }
+
+        /// <summary>
+        /// Creates a task and returns its ID using StrawberryShake
+        /// </summary>
+        protected async Task<int> CreateTaskAsync(
+            int projectId,
+            string title,
+            string description,
+            string token
+        )
+        {
+            // Pass token using a custom handler for test flexibility
+            var result = await Client
+                .CreateTask.WithHttpClient(CreateAuthHttpClient(token))
+                .ExecuteAsync(
+                    new CreateTaskInput
+                    {
+                        ProjectId = projectId,
+                        Title = title,
+                        Description = description,
+                        Priority = "Medium",
+                    }
+                );
+            var id = result.Data?.CreateTask?.Id;
+            if (id == null)
+                throw new Exception(
+                    $"Failed to create task. Errors: {string.Join(", ", result.Errors.Select(e => e.Message))}"
+                );
+            return id.Value;
+        }
+
+        // Unique identifier helpers for test data isolation
+        protected string UniqueEmail(string prefix = "test") =>
+            $"{prefix}_{Guid.NewGuid():N}@test.com";
+
+        protected string UniqueName(string prefix = "Test") => $"{prefix}_{Guid.NewGuid():N}";
+
+        protected string UniqueDescription(string prefix = "Description") =>
+            $"{prefix}_{Guid.NewGuid():N}";
+
+        public void Dispose()
+        {
+            // No need to dispose StrawberryShake client
+            GC.SuppressFinalize(this);
+        }
     }
 }

@@ -1,0 +1,9 @@
+query GetCurrentUser {
+  me {
+    email {
+      value
+    }
+    firstName
+    lastName
+  }
+}

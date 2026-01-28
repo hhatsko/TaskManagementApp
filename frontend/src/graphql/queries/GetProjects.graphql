@@ -1,0 +1,14 @@
+query GetProjects {
+  projects {
+    id
+    name
+    description
+    ownerId
+    createdAt
+    owner {
+      id
+      firstName
+      lastName
+    }
+  }
+}
