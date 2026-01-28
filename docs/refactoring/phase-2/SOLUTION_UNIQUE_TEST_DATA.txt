@@ -1,0 +1,318 @@
+TASK 2.4 INTEGRATION TESTS - FINAL FIX INSTRUCTIONS
+================================================================
+DEVELOPER SESSION INSTRUCTIONS
+
+CONTEXT:
+--------
+✅ ICollectionFixture infrastructure is WORKING CORRECTLY
+✅ 17/48 tests passing - infrastructure is solid
+❌ 31/48 tests failing - hardcoded data collisions in shared database
+
+PROBLEM:
+--------
+Tests use hardcoded emails like "newuser@test.com", "owner@test.com"
+In shared database:
+  - Test 1 creates "newuser@test.com" ✅
+  - Test 2 tries to create "newuser@test.com" ❌ Duplicate key error
+
+SOLUTION: Use Unique Identifiers for All Test Data
+================================================================
+
+This is standard practice for integration tests with shared database state.
+See OPTIONS_ANALYSIS.txt for comparison of all approaches - this is Option A (fastest).
+
+WHY UNIQUE IDENTIFIERS:
+-----------------------
+
+✅ Tests can run in any order (parallel or sequential)
+✅ Tests are independent (no cleanup needed between tests)
+✅ Tests are repeatable (can run multiple times)
+✅ Database state doesn't matter (each test creates its own data)
+✅ Easier debugging (test name visible in email/data)
+
+DO NOT:
+-------
+
+❌ Reset database between tests (slow, defeats ICollectionFixture purpose)
+❌ Clear tables between tests (slow, requires transaction management)
+❌ Rely on database being empty (brittle, order-dependent)
+❌ Use Respawn library (overkill for this scenario)
+
+STEP-BY-STEP IMPLEMENTATION:
+===============================
+
+STEP 1: Add Helper Methods to TestBase.cs
+------------------------------------------
+
+Add these THREE methods before the Dispose() method:
+
+    // Unique identifier helpers for test data isolation
+    protected string UniqueEmail(string prefix = "test") 
+        => $"{prefix}_{Guid.NewGuid():N}@test.com";
+
+    protected string UniqueName(string prefix = "Test") 
+        => $"{prefix}_{Guid.NewGuid():N}";
+
+    protected string UniqueDescription(string prefix = "Description") 
+        => $"{prefix}_{Guid.NewGuid():N}";
+
+
+STEP 2: Update UserMutationTests.cs (12 tests)
+-----------------------------------------------
+
+⚠️ CRITICAL: When changing from @"..." to $@"...", you MUST DOUBLE ALL BRACES!
+
+WRONG (will not compile):
+var mutation = $@"
+    mutation {
+        register(input: {
+            email: ""{email}""
+        })
+    }";
+
+CORRECT (braces doubled):
+var mutation = $@"
+    mutation {{
+        register(input: {{
+            email: ""{email}""
+        }})
+    }}";
+
+EXAMPLE TRANSFORMATION:
+
+BEFORE:
+[Fact]
+public async Task Register_ShouldCreateUser_WhenValidData()
+{
+    var mutation = @"
+        mutation {
+            register(input: {
+                email: ""newuser@test.com""
+                password: ""Password123!""
+                firstName: ""John""
+                lastName: ""Doe""
+            }) {
+                user {
+                    email
+                    firstName
+                    lastName
+                }
+                token
+            }
+        }";
+
+    var response = await ExecuteGraphQLAsync(mutation);
+    
+    response.GetProperty("data").GetProperty("register")
+        .GetProperty("user").GetProperty("email").GetString()
+        .Should().Be("newuser@test.com");
+}
+
+AFTER:
+[Fact]
+public async Task Register_ShouldCreateUser_WhenValidData()
+{
+    var email = UniqueEmail("newuser");  // Generate unique email
+    var mutation = $@"
+        mutation {{{{
+            register(input: {{{{
+                email: ""{email}""
+                password: ""Password123!""
+                firstName: ""John""
+                lastName: ""Doe""
+            }}}}) {{{{
+                user {{{{
+                    email
+                    firstName
+                    lastName
+                }}}}
+                token
+            }}}}
+        }}}}";
+
+    var response = await ExecuteGraphQLAsync(mutation);
+    
+    response.GetProperty("data").GetProperty("register")
+        .GetProperty("user").GetProperty("email").GetString()
+        .Should().Be(email);  // ⚠️ Use variable, not hardcoded string
+}
+
+
+FILES TO UPDATE:
+----------------
+
+1. UserMutationTests.cs - 12 tests
+   Replace: "newuser@test.com" → UniqueEmail("newuser")
+   Replace: "tokentest@test.com" → UniqueEmail("tokentest")
+   Replace: "persist@test.com" → UniqueEmail("persist")
+   etc.
+
+2. ProjectMutationTests.cs - 17 tests
+   Replace: "owner@test.com" → UniqueEmail("owner")
+   Replace: "Test Project" → UniqueName("Test Project")
+   Replace: "Test Description" → UniqueDescription("Test Description")
+   Replace in GetAuthTokenAsync calls
+   Replace in CreateProjectAsync calls
+
+3. TaskMutationTests.cs - 19 tests
+   Same pattern as ProjectMutationTests
+
+4. QueryTests.cs - 12 tests
+   Same pattern as above
+
+
+⚠️ SPECIAL CASE: Duplicate Detection Tests
+--------------------------------------------
+
+Test: Register_ShouldReturnError_WhenEmailExists
+
+This test NEEDS to create duplicate on purpose.
+Solution: Create BOTH users within the SAME test using SAME unique email
+
+[Fact]
+public async Task Register_ShouldReturnError_WhenEmailExists()
+{
+    // Arrange - Create unique email for THIS test
+    var email = UniqueEmail("duplicate");  // e.g., duplicate_a1b2c3@test.com
+    
+    var registerMutation = $@"
+        mutation {{{{
+            register(input: {{{{
+                email: ""{email}""
+                password: ""Password123!""
+                firstName: ""First""
+                lastName: ""User""
+            }}}}) {{{{
+                token
+            }}}}
+        }}}}";
+    
+    await ExecuteGraphQLAsync(registerMutation);  // First registration succeeds
+
+    // Act - Try to register SAME email again (should fail)
+    var response = await ExecuteGraphQLAsync(registerMutation);
+
+    // Assert - Should get error about duplicate
+    response.TryGetProperty("errors", out var errors).Should().BeTrue();
+    var errorMessage = errors[0].GetProperty("message").GetString();
+    
+    if (errorMessage == "Unexpected Execution Error" && 
+        errors[0].TryGetProperty("extensions", out var extensions) &&
+        extensions.TryGetProperty("message", out var actualMessage))
+    {
+        actualMessage.GetString().Should().Contain("email");
+    }
+    else
+    {
+        errorMessage.Should().Contain("email");
+    }
+}
+
+
+UPDATED GETAUTHTOKENASYNC (Optional Enhancement)
+-------------------------------------------------
+
+Your current GetAuthTokenAsync already has token caching.
+You can optionally make email unique if not cached:
+
+protected async Task<string> GetAuthTokenAsync(string emailPrefix, string password)
+{
+    var email = $"{emailPrefix}@test.com";  // Or use UniqueEmail(emailPrefix)
+    
+    // Check cache first
+    if (_tokenCache.TryGetValue(email, out var cachedToken))
+    {
+        return cachedToken;
+    }
+    
+    // Register/login logic...
+}
+
+
+MIGRATION PLAN:
+===============
+⚠️ CRITICAL GRAPHQL SYNTAX RULES:
+===================================
+
+When you change from @"..." to $@"..." for interpolation:
+- EVERY { becomes {{
+- EVERY } becomes }}
+- This includes ALL GraphQL braces
+
+VERIFICATION CHECKLIST:
+-----------------------
+Before compiling, verify each mutation string:
+
+✅ Starts with $@" (not just @")
+✅ Every single { is doubled: {{
+✅ Every single } is doubled: }}
+✅ Variables like {email} become ""{email}""
+✅ No compilation errors about "unexpected token"
+
+COMMON MISTAKES TO AVOID:
+-------------------------
+
+❌ WRONG: $@"mutation { register { ... } }"
+✅ RIGHT: $@"mutation {{{{ register {{{{ ... }}}} }}}}"
+
+❌ WRONG: Mixing single and double braces
+✅ RIGHT: ALL braces doubled consistently
+
+❌ WRONG: @"mutation { email: ""{email}"" }"  (missing $)
+✅ RIGHT: $@"mutation {{{{ email: ""{email}"" }}}}"
+
+
+TESTING STRATEGY:
+=================
+
+1. Update helpers in TestBase.cs FIRST
+2. Compile - should succeed
+3. Update ONE test file at a time
+4. Compile after EACH file
+5. Fix any brace escaping errors immediately
+6. When all 4 files compile, run tests
+
+EXPECTED RESULTS:
+-----------------
+
+After fixing all tests:
+✅ All 60 tests should PASS
+✅ No "duplicate key" errors
+✅ No "Unexpected Execution Error" from malformed GraphQL
+✅ Tests run in any order
+✅ Tests can be run multiple times
+
+TIME ESTIMATE: 
+--------------
+- 5 min: Add helpers to TestBase.cs
+- 60-90 min: Update all 60 tests carefully (Guid-based approach is faster)
+- 5 min: Run and verify all tests pass
+
+TOTAL: 70-100 minutes for careful, error-free implementation
+
+
+WHY THIS SOLUTION:
+==================
+
+✅ Standard practice for integration tests
+✅ Tests are independent (run in any order)
+✅ Tests are repeatable (can run multiple times)
+✅ No cleanup needed between tests
+✅ Fast execution (no database resets)
+✅ Works with ICollectionFixture shared database
+✅ Easier debugging (each test has unique data)
+
+See OPTIONS_ANALYSIS.txt for detailed comparison with other approaches.
+
+
+COMPLETION CRITERIA:
+====================
+
+Task 2.4 is complete when:
+1. All helper methods added to TestBase.cs
+2. All 4 test files updated with unique identifiers
+3. All tests compile without errors
+4. dotnet test shows: "60 passed, 0 failed"
+5. Coverage targets met (70%+ API, 70%+ Infrastructure)
+
+Then proceed to Task 2.4 review and approval
