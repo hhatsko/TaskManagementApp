@@ -107,15 +107,11 @@ public partial class TaskManagementDbContext : DbContext
 
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("(getutcdate())");
 
-            // Store Priority enum as integer
-            entity.Property(e => e.Priority)
-                .HasConversion<int>()
-                .HasDefaultValue((int)Priority.Medium);
+            // Priority is an enum - EF Core will handle conversion automatically
+            // No explicit configuration needed
 
-            // Store TaskStatus enum as integer
-            entity.Property(e => e.Status)
-                .HasConversion<int>()
-                .HasDefaultValue((int)DomainTaskStatus.Todo);
+            // TaskStatus is an enum - EF Core will handle conversion automatically  
+            // No explicit configuration needed
 
             entity.Property(e => e.Title).HasMaxLength(255);
             entity.Property(e => e.UpdatedAt).HasDefaultValueSql("(getutcdate())");
@@ -134,8 +130,6 @@ public partial class TaskManagementDbContext : DbContext
         {
             entity.HasKey(e => e.Id).HasName("PK__Users__3214EC07564F243A");
 
-            entity.HasIndex(e => e.Email, "UQ__Users__A9D10534219EEB44").IsUnique();
-
             entity.Property(e => e.CreatedAt).HasDefaultValueSql("(getutcdate())");
 
             // Store Email value object - map directly to column
@@ -145,6 +139,11 @@ public partial class TaskManagementDbContext : DbContext
                     .HasColumnName("Email")
                     .HasMaxLength(255)
                     .IsRequired();
+                    
+                // Create unique index on Email column within owned entity configuration
+                builder.HasIndex(v => v.Value)
+                    .IsUnique()
+                    .HasDatabaseName("UQ__Users__A9D10534219EEB44");
             });
 
             entity.Property(e => e.FirstName).HasMaxLength(100);

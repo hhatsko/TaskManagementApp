@@ -1,6 +1,7 @@
 using TaskManagement.Infrastructure.Models;
 using TaskManagement.Domain.Entities;
 using TaskManagement.API.Services;
+using TaskManagement.API.GraphQL.Inputs;
 using HotChocolate.Authorization;
 using System.Security.Claims;
 using TaskManagement.Application.Interfaces;
@@ -18,13 +19,12 @@ public class Mutation
     /// Login user and return JWT token
     /// </summary>
     public async Task<AuthResponseDto> Login(
-        string email,
-        string password,
+        LoginInput input,
         [Service] IAuthService authService,
         [Service] TokenService tokenService,
         [Service] IValidator<LoginDto> validator)
     {
-        var dto = new LoginDto(email, password);
+        var dto = new LoginDto(input.Email, input.Password);
 
         // Validate
         var validationResult = await validator.ValidateAsync(dto);
@@ -47,15 +47,12 @@ public class Mutation
     /// Register new user and return JWT token
     /// </summary>
     public async Task<AuthResponseDto> Register(
-        string email,
-        string password,
-        string firstName,
-        string lastName,
+        RegisterInput input,
         [Service] IAuthService authService,
         [Service] TokenService tokenService,
         [Service] IValidator<RegisterDto> validator)
     {
-        var dto = new RegisterDto(email, password, firstName, lastName);
+        var dto = new RegisterDto(input.Email, input.Password, input.FirstName, input.LastName);
 
         // Validate
         var validationResult = await validator.ValidateAsync(dto);
@@ -79,14 +76,13 @@ public class Mutation
     /// </summary>
     [Authorize]
     public async Task<ProjectResponseDto> CreateProject(
-        string name,
-        string? description,
+        CreateProjectInput input,
         [Service] IProjectService projectService,
         [Service] IValidator<CreateProjectDto> validator,
         ClaimsPrincipal claimsPrincipal)
     {
         var userId = int.Parse(claimsPrincipal.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "0");
-        var dto = new CreateProjectDto(name, description);
+        var dto = new CreateProjectDto(input.Name, input.Description);
 
         // Validate
         var validationResult = await validator.ValidateAsync(dto);
@@ -104,16 +100,14 @@ public class Mutation
     /// </summary>
     [Authorize]
     public async Task<ProjectResponseDto> UpdateProject(
-        int id,
-        string name,
-        string? description,
+        UpdateProjectInput input,
         [Service] IProjectService projectService,
         [Service] IValidator<UpdateProjectDto> validator,
         ClaimsPrincipal claimsPrincipal)
     {
         var userId = int.Parse(claimsPrincipal.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "0");
         var role = claimsPrincipal.FindFirst(ClaimTypes.Role)?.Value;
-        var dto = new UpdateProjectDto(id, name, description);
+        var dto = new UpdateProjectDto(input.Id, input.Name, input.Description);
 
         // Validate
         var validationResult = await validator.ValidateAsync(dto);
@@ -151,20 +145,16 @@ public class Mutation
     /// </summary>
     [Authorize]
     public async Task<TaskResponseDto> CreateTask(
-        int projectId,
-        string title,
+        CreateTaskInput input,
         [Service] ITaskService taskService,
         [Service] IValidator<CreateTaskDto> validator,
-        ClaimsPrincipal claimsPrincipal,
-        string? description = null,
-        string priority = "Medium",
-        DateTime? dueDate = null)
+        ClaimsPrincipal claimsPrincipal)
     {
         var userId = int.Parse(claimsPrincipal.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "0");
         var role = claimsPrincipal.FindFirst(ClaimTypes.Role)?.Value;
 
         // Map string priority to enum
-        var priorityEnum = priority switch
+        var priorityEnum = (input.Priority ?? "Medium") switch
         {
             "Low" => Priority.Low,
             "Medium" => Priority.Medium,
@@ -173,7 +163,7 @@ public class Mutation
             _ => Priority.Medium
         };
 
-        var dto = new CreateTaskDto(projectId, title, description, priorityEnum, dueDate);
+        var dto = new CreateTaskDto(input.ProjectId, input.Title, input.Description, priorityEnum, input.DueDate);
 
         // Validate
         var validationResult = await validator.ValidateAsync(dto);
@@ -191,11 +181,7 @@ public class Mutation
     /// </summary>
     [Authorize]
     public async Task<TaskResponseDto> UpdateTask(
-        int id,
-        string title,
-        string? description,
-        string priority,
-        DateTime? dueDate,
+        UpdateTaskInput input,
         [Service] ITaskService taskService,
         [Service] IValidator<UpdateTaskDto> validator,
         ClaimsPrincipal claimsPrincipal)
@@ -204,7 +190,7 @@ public class Mutation
         var role = claimsPrincipal.FindFirst(ClaimTypes.Role)?.Value;
 
         // Map string priority to enum
-        var priorityEnum = priority switch
+        var priorityEnum = input.Priority switch
         {
             "Low" => Priority.Low,
             "Medium" => Priority.Medium,
@@ -213,7 +199,7 @@ public class Mutation
             _ => Priority.Medium
         };
 
-        var dto = new UpdateTaskDto(id, title, description, priorityEnum, dueDate);
+        var dto = new UpdateTaskDto(input.Id, input.Title, input.Description, priorityEnum, input.DueDate);
 
         // Validate
         var validationResult = await validator.ValidateAsync(dto);
