@@ -1,0 +1,100 @@
+TASK 2.4 INTEGRATION TESTS - SQLite MIGRATION BLOCKED
+========================================================
+
+STATUS: BLOCKED - Same EF Core provider caching issue as LocalDB
+
+CURRENT SITUATION:
+- Attempted to implement SQLite in-memory testing per architect's recommendation
+- Following official Microsoft ASP.NET Core integration testing pattern
+- Hitting IDENTICAL provider conflict error as before with LocalDB
+
+ERROR:
+```
+System.InvalidOperationException : Services for database providers 
+'Microsoft.EntityFrameworkCore.SqlServer', 'Microsoft.EntityFrameworkCore.Sqlite' 
+have been registered in the service provider. Only a single database provider can be 
+registered in a service provider.
+```
+
+ROOT CAUSE:
+EF Core internal service provider caches database providers once registered.
+Once Program.cs calls `AddDbContext<TaskManagementDbContext>(options => options.UseSqlServer(...))`,
+the SQL Server provider is permanently cached in EF Core's internal service provider.
+
+Removing service descriptors in CustomWebApplicationFactory.ConfigureServices() does NOT clear
+this internal cache.
+
+ATTEMPTS MADE:
+1. ✅ Replaced InMemory with SQLite package
+2. ✅ Created CustomWebApplicationFactory following Microsoft pattern
+3. ✅ Created IntegrationTestCollection for ICollectionFixture
+4. ✅ Added [Collection] attributes to all test classes
+5. ✅ Removed DbContextOptions descriptor
+6. ✅ Removed DbContext descriptor  
+7. ✅ Removed DbConnection descriptor
+8. ✅ Set environment to "Testing"
+9. ✅ Attempted conditional DbContext registration in Program.cs
+10. ❌ ALL FAIL - Provider conflict persists
+
+WHY MICROSOFT SAMPLE WORKS BUT OURS DOESN'T:
+The Microsoft sample app (RazorPagesProject) likely:
+- Has SIMPLER DbContext without SQL Server-specific configurations
+- OR uses DIFFERENT DbContext name in tests vs production
+- OR doesn't scaffold DbContext from existing database
+
+OUR SITUATION:
+- TaskManagementDbContext scaffolded from SQL Server with `getutcdate()`, indexes, constraints
+- Already registered with SQL Server in Program.cs
+- Cannot be "unregistered" once EF Core caches the provider
+
+FUNDAMENTAL LIMITATION:
+Per EF Core documentation: "Only a single database provider can be registered in a service provider"
+Once cached, cannot be changed without creating entirely new service provider.
+
+POSSIBLE SOLUTIONS (NOT YET ATTEMPTED):
+1. **Create separate TestDbContext class** (different name, inherits from TaskManagementDbContext)
+   - Register TestDbContext with SQLite instead of trying to replace TaskManagementDbContext
+   - Update all test code to use TestDbContext
+   - Risk: May still conflict if both derive from same base
+
+2. **Remove SQL Server-specific DbContext configurations**
+   - Strip `getutcdate()`, indexes from DbContext
+   - Make it database-agnostic
+   - Let migrations handle database-specific features
+   - Risk: Breaks production SQL Server usage
+
+3. **USE EF INMEMORY AFTER ALL**
+   - Accept the provider conflict
+   - Live with InMemory limitations (no FK constraints)
+   - Simpler, works with current architecture
+   - Trade-off: Less realistic testing
+
+4. **Separate test project with DIFFERENT entry point**
+   - Don't use WebApplicationFactory at all
+   - Create custom test host with SQLite from scratch
+   - Complex, abandons Microsoft pattern
+
+5. **Docker SQL Server** for integration tests
+   - Real SQL Server in container
+   - No provider conflicts (same provider as production)
+   - Slow startup, requires Docker
+
+RECOMMENDATION FOR ARCHITECT:
+The SQLite approach hits the SAME fundamental EF Core limitation as LocalDB.
+The problem is NOT LocalDB vs SQLite - it's mixing ANY two providers with the same DbContext.
+
+QUESTIONS:
+1. Should we create a separate TestDbContext class for SQLite testing?
+2. Should we accept EF InMemory limitations and use that instead?
+3. Should we use Docker SQL Server for integration tests?
+4. Is there a different architecture pattern that avoids this issue?
+
+CURRENT CODE STATE:
+- Branch: review_fixes  
+- Commit: 5556094 "WIP: Attempted SQLite migration - still blocked by EF Core provider caching"
+- Tests: 1 passing, 47 failing (provider conflict)
+- All test code written (60 tests across 4 files)
+- Build: Successful
+- Runtime: Blocked by EF Core provider caching
+
+Awaiting architectural decision on path forward.
