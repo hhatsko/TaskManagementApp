@@ -1,0 +1,228 @@
+INTEGRATION TEST SOLUTION - ICollectionFixture Fix
+================================================================
+
+ROOT CAUSE OF PREVIOUS FAILURE:
+--------------------------------
+
+Reviewed commit 81251c3. Found the issue.
+
+YOU USED: IClassFixture<WebApplicationFactory<Program>>
+
+This creates 4 SEPARATE factory instances (one per test class).
+All 4 instances share the SAME static _dbName.
+All 4 try to create/use/delete the same database.
+Result: Race conditions and connection pool chaos.
+
+Your failed attempt (commit 81251c3):
+  public class TestBase : IClassFixture<WebApplicationFactory<Program>>
+  
+  Problem: Each test class gets its OWN factory instance
+  Problem: Static _dbName shared across all instances
+  Problem: 4 factories fighting over 1 database
+  Problem: Dispose() called 4 times trying to delete same database
+  Problem: Retry exhaustion from connection pool chaos
+
+THE FIX:
+--------
+
+Use ICollectionFixture instead of IClassFixture.
+
+ICollectionFixture creates ONE factory instance for all test classes.
+  - ONE database creation
+  - ONE database instance
+  - ONE disposal at end
+  - NO race conditions
+  - NO connection pool issues
+
+This is the standard xUnit pattern for shared expensive resources.
+
+
+IMPLEMENTATION:
+===============
+
+STEP 1: Update CustomWebApplicationFactory.cs
+----------------------------------------------
+
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using TaskManagement.API;
+using TaskManagement.Infrastructure.Models;
+
+namespace TaskManagement.Integration.Tests;
+
+public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IDisposable
+{
+    private static readonly string _dbName = $"TaskManagementTest_{Guid.NewGuid()}";
+    private static bool _dbInitialized;
+    private static readonly object _dbLock = new();
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.ConfigureTestServices(services =>
+        {
+            // Remove production DbContext
+            var descriptor = services.SingleOrDefault(
+                d => d.ServiceType == typeof(DbContextOptions<TaskManagementDbContext>));
+            
+            if (descriptor != null)
+            {
+                services.Remove(descriptor);
+            }
+
+            // Add test DbContext with SQL Server LocalDB (SAME provider, different database)
+            services.AddDbContext<TaskManagementDbContext>(options =>
+            {
+                options.UseSqlServer(
+                    $"Server=(localdb)\\mssqllocaldb;Database={_dbName};Trusted_Connection=True;MultipleActiveResultSets=true;TrustServerCertificate=True");
+            });
+        });
+
+        base.ConfigureWebHost(builder);
+    }
+
+    public void InitializeDatabase()
+    {
+        if (_dbInitialized) return;
+
+        lock (_dbLock)
+        {
+            if (_dbInitialized) return;
+
+            using var scope = Services.CreateScope();
+            var context = scope.ServiceProvider.GetRequiredService<TaskManagementDbContext>();
+            context.Database.EnsureCreated();
+            _dbInitialized = true;
+        }
+    }
+
+    public new void Dispose()
+    {
+        try
+        {
+            using var scope = Services.CreateScope();
+            var context = scope.ServiceProvider.GetRequiredService<TaskManagementDbContext>();
+            context.Database.EnsureDeleted();
+        }
+        catch
+        {
+            // Ignore cleanup errors
+        }
+
+        base.Dispose();
+        GC.SuppressFinalize(this);
+    }
+}
+
+
+STEP 2: Update IntegrationTestCollection.cs
+--------------------------------------------
+
+Change from IClassFixture to ICollectionFixture:
+
+using Xunit;
+
+namespace TaskManagement.Integration.Tests;
+
+[CollectionDefinition("Integration Tests")]
+public class IntegrationTestCollection : ICollectionFixture<CustomWebApplicationFactory>
+{
+    // This class has no code. Its purpose is to apply [CollectionDefinition]
+    // and ICollectionFixture<> interface.
+}
+
+
+STEP 3: Update TestBase.cs
+---------------------------
+
+Remove these imports (if present):
+- using Microsoft.Data.Sqlite;
+- using System.Data.Common;
+
+Change constructor parameter type:
+
+protected TestBase(CustomWebApplicationFactory factory)
+{
+    Factory = factory;
+    Factory.InitializeDatabase();  // Initialize database once
+    Client = Factory.CreateClient();
+}
+
+Change property type:
+
+protected CustomWebApplicationFactory Factory { get; }
+
+Keep all other methods unchanged:
+- ExecuteGraphQLAsync
+- GetAuthTokenAsync
+- CreateProjectAsync
+- CreateTaskAsync
+- Dispose
+
+
+STEP 4: Update ALL Test Classes
+--------------------------------
+
+Change constructor parameter type from:
+  public ProjectMutationTests(WebApplicationFactory<Program> factory)
+  
+To:
+  public ProjectMutationTests(CustomWebApplicationFactory factory)
+
+Do this for all 4 test classes:
+- ProjectMutationTests
+- TaskMutationTests
+- UserMutationTests
+- QueryTests
+
+Keep [Collection("Integration Tests")] attribute on each class.
+
+
+STEP 5: Optional Cleanup
+-------------------------
+
+Remove SQLite package from TaskManagement.Integration.Tests.csproj:
+
+<PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.2" />
+
+
+WHY THIS WORKS:
+===============
+
+IClassFixture (your failed attempt):
+  - Creates separate factory per test class
+  - 4 test classes = 4 factory instances
+  - All share static _dbName (race condition)
+  - Connection pool exhaustion
+
+ICollectionFixture (this solution):
+  - Creates ONE factory for ALL test classes
+  - 1 database, 1 creation, 1 cleanup
+  - No race conditions
+  - No connection pool issues
+
+Plus:
+  - SQL Server -> SQL Server (no provider conflict)
+  - Real SQL Server (true integration test)
+  - FK constraints enforced (catches real errors)
+
+
+RUN:
+====
+
+dotnet test TaskManagement.Integration.Tests
+
+
+EXPECTED:
+=========
+
+All 60 tests pass
+No provider conflicts
+No retry exhaustion errors
+Execution time: 30-60 seconds
+
+
+TIME: 15 minutes
+CONFIDENCE: 95%
