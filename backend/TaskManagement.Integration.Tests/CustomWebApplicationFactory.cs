@@ -1,80 +1,72 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using System.Data.Common;
 using TaskManagement.API;
 using TaskManagement.Infrastructure.Models;
 
 namespace TaskManagement.Integration.Tests;
 
-public class CustomWebApplicationFactory : WebApplicationFactory<Program>
+public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IDisposable
 {
-    private static DbConnection? _connection;
-    private static readonly object _lock = new();
+    private static readonly string _dbName = $"TaskManagementTest_{Guid.NewGuid()}";
+    private static bool _dbInitialized;
+    private static readonly object _dbLock = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        // Set test environment FIRST
-        builder.UseEnvironment("Testing");
-
-        builder.ConfigureServices(services =>
-        {
-            // Remove ALL SQL Server DbContext-related services
-            var dbContextOptionsDescriptor = services.SingleOrDefault(
-                d => d.ServiceType == typeof(DbContextOptions<TaskManagementDbContext>));
-            if (dbContextOptionsDescriptor != null)
-            {
-                services.Remove(dbContextOptionsDescriptor);
-            }
-
-            var dbContextDescriptor = services.SingleOrDefault(
-                d => d.ServiceType == typeof(TaskManagementDbContext));
-            if (dbContextDescriptor != null)
-            {
-                services.Remove(dbContextDescriptor);
-            }
-
-            // Remove any DbConnection that might be registered
-            var dbConnectionDescriptor = services.SingleOrDefault(
-                d => d.ServiceType == typeof(DbConnection));
-            if (dbConnectionDescriptor != null)
-            {
-                services.Remove(dbConnectionDescriptor);
-            }
-
-            // Create open SqliteConnection so EF won't automatically close it
-            services.AddSingleton<DbConnection>(container =>
-            {
-                if (_connection == null)
-                {
-                    lock (_lock)
-                    {
-                        if (_connection == null)
-                        {
-                            _connection = new SqliteConnection("DataSource=:memory:");
-                            _connection.Open();
-                        }
-                    }
-                }
-                return _connection;
-            });
-
-            // Re-add DbContext with SQLite
-            services.AddDbContext<TaskManagementDbContext>((container, options) =>
-            {
-                var connection = container.GetRequiredService<DbConnection>();
-                options.UseSqlite(connection);
-            });
-        });
-
-        // Enable detailed GraphQL errors for testing
         builder.ConfigureTestServices(services =>
         {
-            services.AddGraphQLServer()
-                .ModifyRequestOptions(opt => opt.IncludeExceptionDetails = true);
+            // Remove production DbContext
+            var descriptor = services.SingleOrDefault(
+                d => d.ServiceType == typeof(DbContextOptions<TaskManagementDbContext>));
+            
+            if (descriptor != null)
+            {
+                services.Remove(descriptor);
+            }
+
+            // Add test DbContext with SQL Server LocalDB (SAME provider, different database)
+            services.AddDbContext<TaskManagementDbContext>(options =>
+            {
+                options.UseSqlServer(
+                    $"Server=(localdb)\\mssqllocaldb;Database={_dbName};Trusted_Connection=True;MultipleActiveResultSets=true;TrustServerCertificate=True");
+            });
         });
+
+        base.ConfigureWebHost(builder);
+    }
+
+    public void InitializeDatabase()
+    {
+        if (_dbInitialized) return;
+
+        lock (_dbLock)
+        {
+            if (_dbInitialized) return;
+
+            using var scope = Services.CreateScope();
+            var context = scope.ServiceProvider.GetRequiredService<TaskManagementDbContext>();
+            context.Database.EnsureCreated();
+            _dbInitialized = true;
+        }
+    }
+
+    public new void Dispose()
+    {
+        try
+        {
+            using var scope = Services.CreateScope();
+            var context = scope.ServiceProvider.GetRequiredService<TaskManagementDbContext>();
+            context.Database.EnsureDeleted();
+        }
+        catch
+        {
+            // Ignore cleanup errors
+        }
+
+        base.Dispose();
+        GC.SuppressFinalize(this);
     }
 }

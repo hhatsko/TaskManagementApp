@@ -1,7 +1,5 @@
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using System.Data.Common;
 using System.Net.Http.Json;
 using System.Text.Json;
 using TaskManagement.Infrastructure.Models;
@@ -17,18 +15,8 @@ public class TestBase : IDisposable
     protected TestBase(CustomWebApplicationFactory factory)
     {
         Factory = factory;
+        Factory.InitializeDatabase();  // Initialize database once
         Client = Factory.CreateClient();
-        EnsureDatabase();
-    }
-
-    /// <summary>
-    /// Ensures database is created once for all tests
-    /// </summary>
-    private void EnsureDatabase()
-    {
-        using var scope = Factory.Services.CreateScope();
-        var context = scope.ServiceProvider.GetRequiredService<TaskManagementDbContext>();
-        context.Database.EnsureCreated();
     }
 
     /// <summary>
@@ -58,8 +46,6 @@ public class TestBase : IDisposable
     /// </summary>
     protected async Task<string> GetAuthTokenAsync(string email, string password)
     {
-        EnsureDatabase(); // Ensure DB is created before any operations
-        
         // Check cache first
         if (_tokenCache.TryGetValue(email, out var cachedToken))
         {
