@@ -8,9 +8,10 @@ using Xunit;
 
 namespace TaskManagement.Integration.Tests.GraphQL;
 
+[Collection("Integration Tests")]
 public class ProjectMutationTests : TestBase
 {
-    public ProjectMutationTests(WebApplicationFactory<Program> factory) : base(factory)
+    public ProjectMutationTests(CustomWebApplicationFactory factory) : base(factory)
     {
     }
 

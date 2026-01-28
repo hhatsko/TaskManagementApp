@@ -1,74 +1,34 @@
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.AspNetCore.TestHost;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using System.Data.Common;
 using System.Net.Http.Json;
 using System.Text.Json;
-using TaskManagement.API;
 using TaskManagement.Infrastructure.Models;
 
 namespace TaskManagement.Integration.Tests;
 
-public class TestBase : IClassFixture<WebApplicationFactory<Program>>, IDisposable
+public class TestBase : IDisposable
 {
-    protected WebApplicationFactory<Program> Factory { get; }
+    protected CustomWebApplicationFactory Factory { get; }
     protected HttpClient Client { get; }
-    private static readonly string _dbName = $"TaskManagementTest_{Guid.NewGuid()}";
-    private static bool _dbInitialized;
-    private static readonly object _dbLock = new();
     private static readonly Dictionary<string, string> _tokenCache = new(); // Cache tokens to avoid duplicate registrations
 
-    protected TestBase(WebApplicationFactory<Program> factory)
+    protected TestBase(CustomWebApplicationFactory factory)
     {
-        Factory = factory.WithWebHostBuilder(builder =>
-        {
-            builder.ConfigureTestServices(services =>
-            {
-                // Remove the existing DbContext
-                var dbContextDescriptor = services.SingleOrDefault(
-                    d => d.ServiceType == typeof(DbContextOptions<TaskManagementDbContext>));
-                if (dbContextDescriptor != null)
-                {
-                    services.Remove(dbContextDescriptor);
-                }
-
-                // Add SQL Server LocalDB for testing - SHARED database per test class
-                services.AddDbContext<TaskManagementDbContext>(options =>
-                {
-                    options.UseSqlServer(
-                        $"Server=(localdb)\\mssqllocaldb;Database={_dbName};Trusted_Connection=True;TrustServerCertificate=True;",
-                        sqlOptions => sqlOptions.EnableRetryOnFailure(
-                            maxRetryCount: 5,
-                            maxRetryDelay: TimeSpan.FromSeconds(2),
-                            errorNumbersToAdd: null));
-                });
-                
-                // Enable detailed GraphQL errors for testing
-                services.AddGraphQLServer()
-                    .ModifyRequestOptions(opt => opt.IncludeExceptionDetails = true);
-            });
-        });
-
+        Factory = factory;
         Client = Factory.CreateClient();
+        EnsureDatabase();
     }
 
     /// <summary>
-    /// Ensures database is created - called automatically by helper methods
+    /// Ensures database is created once for all tests
     /// </summary>
     private void EnsureDatabase()
     {
-        if (_dbInitialized) return;
-        
-        lock (_dbLock)
-        {
-            if (_dbInitialized) return;
-            
-            using var scope = Factory.Services.CreateScope();
-            var context = scope.ServiceProvider.GetRequiredService<TaskManagementDbContext>();
-            context.Database.EnsureCreated();
-            _dbInitialized = true;
-        }
+        using var scope = Factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<TaskManagementDbContext>();
+        context.Database.EnsureCreated();
     }
 
     /// <summary>
@@ -213,18 +173,6 @@ public class TestBase : IClassFixture<WebApplicationFactory<Program>>, IDisposab
 
     public void Dispose()
     {
-        // Clean up database after test
-        try
-        {
-            using var scope = Factory.Services.CreateScope();
-            var context = scope.ServiceProvider.GetRequiredService<TaskManagementDbContext>();
-            context.Database.EnsureDeleted();
-        }
-        catch
-        {
-            // Ignore cleanup errors
-        }
-        
         Client?.Dispose();
         GC.SuppressFinalize(this);
     }

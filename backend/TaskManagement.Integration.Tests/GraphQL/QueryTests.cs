@@ -5,9 +5,10 @@ using Xunit;
 
 namespace TaskManagement.Integration.Tests.GraphQL;
 
+[Collection("Integration Tests")]
 public class QueryTests : TestBase
 {
-    public QueryTests(WebApplicationFactory<Program> factory) : base(factory)
+    public QueryTests(CustomWebApplicationFactory factory) : base(factory)
     {
     }
 
