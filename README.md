@@ -53,16 +53,21 @@ This project demonstrates that AI-assisted development can achieve **production-
 TaskManagementApp/
 ├── backend/
 │   ├── TaskManagement.API/          # Web API & GraphQL endpoint
+│   ├── TaskManagement.Application/  # Business logic, services, DTOs
 │   ├── TaskManagement.Domain/       # Domain models, interfaces
 │   ├── TaskManagement.Infrastructure/ # EF Core, repositories
-│   └── TaskManagement.sln
+│   ├── *.Tests/                     # Test projects (Domain, Application, Integration)
+│   └── TaskManagement.slnx          # .NET 10 solution
 ├── frontend/
 │   ├── src/
 │   │   ├── components/              # React components
 │   │   ├── pages/                   # Page components
 │   │   ├── layouts/                 # Layout components
-│   │   ├── graphql/                 # GraphQL queries/mutations
-│   │   └── utils/                   # Utilities
+│   │   ├── contexts/                # React contexts
+│   │   ├── graphql/                 # GraphQL queries/mutations + generated
+│   │   ├── hooks/                   # Custom React hooks
+│   │   └── lib/                     # Apollo Client config
+│   ├── cypress/                     # E2E tests
 │   └── package.json
 ├── database/
 │   └── scripts/                     # SQL schema scripts
@@ -820,8 +825,10 @@ TaskManagementApp/
 │   │   ├── GraphQL/                     # Queries, Mutations, Types
 │   │   │   ├── Query.cs                 # GraphQL query resolvers
 │   │   │   ├── Mutation.cs              # GraphQL mutation resolvers
+│   │   │   ├── UserMutation.cs          # User-specific mutations
 │   │   │   ├── Inputs/                  # Input types (CreateProjectInput, etc.)
-│   │   │   └── CustomErrorFilter.cs     # Global error handling
+│   │   │   ├── CustomErrorFilter.cs     # Global error handling
+│   │   │   └── EmailType.cs             # Email scalar type
 │   │   ├── Services/                    # Infrastructure services
 │   │   │   └── TokenService.cs          # JWT token generation
 │   │   └── Program.cs                   # App configuration & DI setup
@@ -860,6 +867,8 @@ TaskManagementApp/
 │   │   │   ├── ProjectRepository.cs
 │   │   │   ├── TaskRepository.cs
 │   │   │   └── UserRepository.cs
+│   │   ├── Services/                    # Infrastructure services
+│   │   │   └── ActivityLogService.cs    # Activity logging service
 │   │   └── Persistence/
 │   │       └── UnitOfWork.cs            # Transaction management
 │   │
@@ -896,7 +905,9 @@ TaskManagementApp/
 │   │   │   │   ├── EditProjectModal.tsx
 │   │   │   │   └── EditTaskModal.tsx
 │   │   │   ├── KanbanBoard.tsx          # Drag-drop task board
+│   │   │   ├── KanbanColumn.tsx         # Kanban column component
 │   │   │   ├── TaskCard.tsx             # Task card component
+│   │   │   ├── ProtectedRoute.tsx       # Route protection
 │   │   │   └── ErrorBoundary.tsx        # Error boundary
 │   │   │
 │   │   ├── layouts/                     # Layout components
@@ -911,6 +922,9 @@ TaskManagementApp/
 │   │   │   ├── generated/               # Generated TypeScript types
 │   │   │   ├── queries/                 # Query .graphql files
 │   │   │   └── mutations/               # Mutation .graphql files
+│   │   │
+│   │   ├── hooks/                       # Custom React hooks
+│   │   │   └── useModal.ts              # Modal state management
 │   │   │
 │   │   └── lib/
 │   │       └── apolloClient.ts          # Apollo Client configuration
